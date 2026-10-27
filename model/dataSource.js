@@ -3,6 +3,7 @@ import fetch from "node-fetch"
 import { api } from "./api.js"
 import { render, cachePath } from "./render.js"
 import { get as cfg } from "./config.js"
+import { upcomingFestivals } from "./festival.js"
 import {
   WeekDay, MoyuData, getZodiac, numToCn,
   MAIN_CHINA_CITIES, HistoryEventType,
@@ -152,6 +153,7 @@ export async function getMoyuImage() {
     zodiac_quote: MoyuData.randomZodiacQuote(),
     fish_img_url: fishImgUrl,
     salary_lines: MoyuData.salaryLines(now),
+    festivals: upcomingFestivals(now),
     footer_quote: await getHitokotoText(),
   }
   return render("moyu", ctx, {
@@ -365,16 +367,28 @@ export async function getReportImage({ useCache = true, status } = {}) {
       ["周末", d.countdown.toWeekEnd],
       ["周五", d.countdown.toFriday],
     ]
-    // 上游在新一年节假日未公布时 nextHoliday 为 null
-    if (d.nextHoliday) dataFestival.push([d.nextHoliday.name, d.nextHoliday.until])
-    if (d.nextHoliday) nextHoliday = [
-      `下个带薪摸鱼日【${d.nextHoliday.name}】`,
-      `开始时间：${d.nextHoliday.date}`,
-      `可摸时长：${d.nextHoliday.duration}天`,
-      `是否调休：${
-        d.nextHoliday.workdays?.length ? d.nextHoliday.workdays.join("，") : "无需调休，爽"
-      }`,
-    ]
+    // 上游在新一年节假日未公布时 nextHoliday 为 null，此时用本地农历推算兜底，都没有就不显示
+    if (d.nextHoliday) {
+      dataFestival.push([d.nextHoliday.name, d.nextHoliday.until])
+      nextHoliday = [
+        `下个带薪摸鱼日【${d.nextHoliday.name}】`,
+        `开始时间：${d.nextHoliday.date}`,
+        `可摸时长：${d.nextHoliday.duration}天`,
+        `是否调休：${
+          d.nextHoliday.workdays?.length ? d.nextHoliday.workdays.join("，") : "无需调休，爽"
+        }`,
+      ]
+    } else {
+      const fest = upcomingFestivals(now)[0]
+      if (fest) {
+        dataFestival.push([fest.name, fest.days])
+        nextHoliday = [
+          `下个带薪摸鱼日【${fest.name}】`,
+          `开始时间：${fmtDate(fest.date)}`,
+          "放假安排：官方暂未公布",
+        ]
+      }
+    }
   }
   const moyuOk = !!moyuD
 

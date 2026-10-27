@@ -88,7 +88,12 @@
         </div>
       </div>
 
-      <div class="block" id="festival"></div>
+      {{if festivals.length}}
+      <div class="block" id="festival">
+        <h3>🎉 节日倒计时</h3>
+        {{each festivals f}}<span class="pill">{{f.name}}：{{f.days}}天</span>{{/each}}
+      </div>
+      {{/if}}
 
       <div class="footer" id="footerText">
         <span id="footer-quote">{{footer_quote}}</span><br />
@@ -96,41 +101,5 @@
       </div>
     </div>
 
-    <script src="solarlunar.min.js"></script>
-
-    <script>
-      const today = new Date();
-      const fesDiv = document.getElementById("festival");
-      fesDiv.innerHTML = "<h3>🎉 节日倒计时</h3>";
-
-      const getDiffDays = (targetDate) => {
-        const timeDiff = targetDate.getTime() - today.getTime();
-        return Math.ceil(timeDiff / (1000 * 3600 * 24));
-      };
-
-      const createDate = (year, month, day) => new Date(year, month - 1, day);
-
-      const festivals = [
-        ["元旦", "solar", 1, 1],
-        ["春节", "lunar", 1, 1],
-        ["清明", "solar", 4, 5],
-        ["劳动节", "solar", 5, 1],
-        ["端午", "lunar", 5, 5],
-        ["中秋", "lunar", 8, 15],
-        ["国庆", "solar", 10, 1],
-      ];
-
-      festivals.forEach((f) => {
-        let d;
-        if (f[1] === "solar") {
-          d = createDate(today.getFullYear(), f[2], f[3]);
-        } else {
-          const r = solarlunar.lunar2solar(today.getFullYear(), f[2], f[3]);
-          d = new Date(r.cYear, r.cMonth - 1, r.cDay);
-        }
-        if (d < today) d.setFullYear(d.getFullYear() + 1);
-        fesDiv.innerHTML += `<span class="pill">${f[0]}：${getDiffDays(d)}天</span>`;
-      });
-    </script>
   </body>
 </html>
