@@ -63,8 +63,12 @@ export class HuitianSubscribe extends plugin {
     const changed = []
     const skipped = []
     for (const c of channels) {
-      const ok = isAll ? fn(c, e.group_id) : fn(c, e.group_id)
-      void ok
+      try {
+        fn(c, e.group_id)
+      } catch (err) {
+        logger.error(`[Huitian-daily] 保存推送订阅失败: ${err.stack || err.message}`)
+        return e.reply(`保存配置失败：${err.message}`)
+      }
       // 二次查询，构造响应
       const after = statusOf(e.group_id)[c]
       const want  = action === "开启"

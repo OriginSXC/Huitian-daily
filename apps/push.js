@@ -17,6 +17,70 @@ async function broadcast(payload, groups, tag) {
   }
 }
 
+/**
+ * 定时任务定义。task 对象整个进程只建一次并交给 loader 登记，
+ * 这样锅巴面板改了 cron / 开关后，reloadSchedule() 能就地改写同一批对象并重排 job。
+ */
+const TASK_DEFS = [
+  { app: "report",  sw: "isAutoPush", name: "回天日报-日报推送",     method: "dailyReport" },
+  { app: "moyu",    sw: "isAutoPush", name: "回天日报-摸鱼日历推送", method: "dailyMoyu" },
+  { app: "bangumi", sw: "isAutoPush", name: "回天日报-今日番剧推送", method: "dailyBangumi" },
+  { app: "cleanup", sw: "enable",     name: "回天日报-定期清缓存",   method: "scheduledClean" },
+]
+// 挂在 globalThis 上：锅巴是另行 import 本文件的，即便模块实例不同也能拿到 loader 登记的那批对象
+const REG = Symbol.for("Huitian-daily.pushTasks")
+
+function taskState(def) {
+  const c = cfg(def.app)
+  const cron = String(c.cron || "").trim()
+  return { cron, enabled: c[def.sw] !== false && !!cron }
+}
+
+/** 关掉的任务也登记（保证之后能在面板里重新打开），但运行时直接跳过、日志降到 debug */
+function makeTasks(self) {
+  return TASK_DEFS.map(def => {
+    const { cron, enabled } = taskState(def)
+    return {
+      cron: cron || "0 0 0 1 1 *",        // cron 留空时给个占位，实际被开关拦下
+      name: def.name,
+      log: enabled ? undefined : false,
+      fnc: async () => {
+        if (!taskState(def).enabled) return
+        return self[def.method]()
+      },
+      _def: def,
+    }
+  })
+}
+
+/**
+ * 按当前配置重排本插件的定时任务（锅巴保存后调用），无需重启。
+ * @returns {string[]|null} 每个任务的结果描述；任务尚未登记时返回 null（需重启生效）
+ */
+export async function reloadSchedule() {
+  const TASKS = globalThis[REG]
+  if (!TASKS) return null
+  const { default: schedule } = await import("node-schedule")
+  let loader = null
+  try { ({ default: loader } = await import("../../../lib/plugins/loader.js")) } catch {}
+  const out = []
+  for (const i of TASKS) {
+    const { cron, enabled } = taskState(i._def)
+    i.job?.cancel?.()
+    i.job = null
+    i.log = enabled ? undefined : false
+    if (!enabled) { out.push(`${i.name}: 已关闭`); continue }
+    i.cron = cron
+    const spec = cron.split(/\s+/).slice(0, 6).join(" ")
+    const label = `${logger.blue(`[${i.name}(${i.cron})]`)}`
+    const run = loader?.startTask ? loader.startTask.bind(loader, label, i) : () => i.fnc()
+    i.job = schedule.scheduleJob(spec, run)
+    out.push(i.job ? `${i.name}: ${cron}` : `${i.name}: cron 无效，未排程`)
+  }
+  logger.mark(`[Huitian-daily] 定时任务已按新配置重排：${out.join("；")}`)
+  return out
+}
+
 export class HuitianPush extends plugin {
   constructor() {
     super({
@@ -24,30 +88,9 @@ export class HuitianPush extends plugin {
       priority: 500,
       rule: [],
     })
-    this.task = this.#makeTasks()
-  }
-
-  // 读取定时配置；如果用户没启用就不注册 cron
-  // 注意：fnc 必须是函数而不是方法名字符串，Yunzai 的 loader 会直接调用 i.fnc()
-  #makeTasks() {
-    const tasks = []
-    const report = cfg("report")
-    if (report.isAutoPush !== false && report.cron) {
-      tasks.push({ cron: report.cron, name: "回天日报-日报推送",     fnc: () => this.dailyReport() })
-    }
-    const moyu = cfg("moyu")
-    if (moyu.isAutoPush !== false && moyu.cron) {
-      tasks.push({ cron: moyu.cron,   name: "回天日报-摸鱼日历推送", fnc: () => this.dailyMoyu() })
-    }
-    const bgm = cfg("bangumi")
-    if (bgm.isAutoPush !== false && bgm.cron) {
-      tasks.push({ cron: bgm.cron,    name: "回天日报-今日番剧推送", fnc: () => this.dailyBangumi() })
-    }
-    const cleanup = cfg("cleanup")
-    if (cleanup.enable !== false && cleanup.cron) {
-      tasks.push({ cron: cleanup.cron, name: "回天日报-定期清缓存",  fnc: () => this.scheduledClean() })
-    }
-    return tasks
+    // loader 每条消息都会 new 一次插件；task 只在首次构造时生成，之后复用同一批对象
+    globalThis[REG] ??= makeTasks(this)
+    this.task = globalThis[REG]
   }
 
   async dailyReport() {

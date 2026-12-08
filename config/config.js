@@ -8,6 +8,11 @@ const pluginPath = path.join(process.cwd(), "plugins", pluginName)
 const defPath    = path.join(pluginPath, "config", "default.yaml")
 const userPath   = path.join(pluginPath, "config", "config.yaml")
 
+/** 用户配置深合并覆盖默认配置；数组整体替换，不按下标合并 */
+export function mergeLayers(def, user) {
+  return _.mergeWith({}, def, user, (_a, b) => (Array.isArray(b) ? b : undefined))
+}
+
 class Config {
   constructor() {
     this.init()
@@ -36,20 +41,39 @@ class Config {
     } catch (e) {
       console.error(`[${pluginName}] YAML 解析错误`, e.message)
     }
-    const merged = _.merge({}, def, user)
+    const merged = mergeLayers(def, user)
     return app ? (merged[app] || {}) : merged
   }
 
-  /** 把 user yaml 写回去（用于群订阅指令） */
-  save(data) {
-    try {
-      fs.writeFileSync(userPath, YAML.stringify(data))
-    } catch (e) {
-      console.error(`[${pluginName}] 保存配置失败`, e)
-    }
+  /** 读取 default.yaml 原始对象（只读，永不写回） */
+  defaults() {
+    if (!fs.existsSync(defPath)) return {}
+    try { return YAML.parse(fs.readFileSync(defPath, "utf8")) || {} }
+    catch { return {} }
   }
 
-  /** 读取 user yaml 原始对象（不与 default 合并），便于改完整体写回 */
+  /**
+   * 按路径改写用户配置（只写 config.yaml，保留原有注释与未涉及的字段）
+   * 锅巴面板和群订阅指令都走这里；不要再用 YAML.stringify 整体重写，会丢光注释
+   * @param {Array<[string[], any]>} entries  [[['report','cron'], '0 40 8 * * *'], ...]
+   */
+  update(entries) {
+    const text = fs.existsSync(userPath) ? fs.readFileSync(userPath, "utf8") : ""
+    const doc = YAML.parseDocument(text)
+    if (doc.errors?.length) throw new Error(`config.yaml 解析失败：${doc.errors[0].message}`)
+    if (doc.contents == null) doc.contents = doc.createNode({})
+    for (const [keys, value] of entries) {
+      const node = doc.createNode(value, { flow: Array.isArray(value) })
+      const prev = doc.getIn(keys, true)
+      if (YAML.isScalar(node) && YAML.isScalar(prev) && typeof value === "string") node.type = prev.type // 沿用原引号风格
+      doc.setIn(keys, node)
+    }
+    // 列表写成 ['a', 'b']、字符串优先单引号，与手写风格一致；内容没变就不写盘
+    const out = doc.toString({ flowCollectionPadding: false, singleQuote: true })
+    if (out !== text) fs.writeFileSync(userPath, out)
+  }
+
+  /** 读取 user yaml 原始对象（不与 default 合并） */
   raw() {
     if (!fs.existsSync(userPath)) return {}
     try { return YAML.parse(fs.readFileSync(userPath, "utf8")) || {} }
