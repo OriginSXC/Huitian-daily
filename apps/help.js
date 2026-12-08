@@ -1,5 +1,6 @@
 import path from "node:path"
 import { render } from "../model/render.js"
+import { scheduleItems } from "../model/scheduleText.js"
 
 const PLUGIN_ROOT = path.resolve("./plugins/Huitian-daily")
 const PAIMON_URL = `file://${path.join(PLUGIN_ROOT, "resources/huitian_daily/res/image/paimon.jpg")}`
@@ -39,12 +40,10 @@ const SECTIONS = [
   },
 ]
 
-const SCHEDULE = [
-  "08:40（±50s）回天日报",
-  "10:00（±50s）摸鱼日历",
-  "00:05 今日番剧",
-  "03:00（周日）清理 bangumi / epic 缓存",
-]
+// 定时任务那一栏每次按当前配置现算（锅巴面板 / config.yaml 改了时间，这里同步变）
+function scheduleSection() {
+  return { title: "⏰ 定时推送（按当前配置）", color: "#8b5cf6", items: scheduleItems() }
+}
 
 export class HuitianHelp extends plugin {
   constructor() {
@@ -56,13 +55,14 @@ export class HuitianHelp extends plugin {
   }
 
   async help(e) {
+    const sections = [...SECTIONS, scheduleSection()]
     try {
       const img = await render("help", {
         version: "1.0.0",
         author: "回天一梦",
         paimon_src: PAIMON_URL,
-        sections: SECTIONS,
-        schedule_lines: SCHEDULE,
+        sections,
+        schedule_lines: sections.at(-1).items.filter(i => i.cmd !== "—"), // 底注「定时任务：N 项」只数开着的
       })
       if (img) { await e.reply(img); return true }
     } catch (err) {
@@ -70,11 +70,10 @@ export class HuitianHelp extends plugin {
     }
     // fallback：纯文本
     const lines = ["🗞️ 回天日报 指令清单（# 前缀可选）"]
-    for (const s of SECTIONS) {
+    for (const s of sections) {
       lines.push("", s.title)
       for (const it of s.items) lines.push(`· ${it.cmd}  —  ${it.desc}`)
     }
-    lines.push("", "定时任务：", ...SCHEDULE.map(s => "· " + s))
     await e.reply(lines.join("\n"))
     return true
   }
