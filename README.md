@@ -31,8 +31,10 @@
 
 - ✅ **指令触发 + 定时推送**（Yunzai 原生 `task` 机制 + `cron` 表达式）
 - ✅ **群订阅按频道独立**：`日报 / 摸鱼 / 番剧` 三类可分别开关
-- ✅ **失败自动降级**：日报里任意一项数据源挂了用占位文案，其它照常出图
+- ✅ **失败自动降级**：日报里任意一项数据源挂了用占位文案，其它照常出图；单模块拉取失败自动重试，定时推送缺模块时整张重生成
+- ✅ **数据源兜底**：Bangumi 宕机自动切 AniList；节假日安排未公布时用本地农历推算节日倒计时
 - ✅ **按天缓存**：同一天的相同图直接命中缓存返回，秒级响应
+- ✅ **锅巴面板**：全部配置可在 [锅巴](https://github.com/guoba-yunzai/guoba-plugin) 网页里改，推送时间保存即生效，无需重启
 - ✅ **派蒙主题**：星空蓝紫 `#5b6ec9` 主色，柔和圆角，统一卡片风格
 
 ## 指令列表（`#` 前缀可选）
@@ -51,14 +53,16 @@
 | 日报推送开启 / 关闭 / 状态 | 群主/管理员/主人 | 频道级订阅；可加参数 `日报 / 摸鱼 / 番剧` |
 | 日报帮助 | 任何形式 | 帮助图卡 |
 
-## 定时任务（默认 cron，可在 `config.yaml` 改）
+## 定时任务（默认值，可在 `config.yaml` 或锅巴面板改）
 
-- `08:40`（±50s 抖动）回天日报
-- `10:00`（±50s 抖动）摸鱼日历
-- `00:05` 今日番剧
+- 每天 `08:40` 回天日报（到点后随机延后 0~50 秒）
+- 每天 `10:00` 摸鱼日历（随机延后 0~50 秒）
+- 每天 `00:05` 今日番剧
 - 每周日 `03:00` 清理 bangumi / epic 渲染缓存
 
-只会推送到 `config.yaml` 中对应模块 `groupList` 里的群——默认空，**需要群管在群里发 `#日报推送开启` 主动加入**。
+只会推送到 `config.yaml` 中对应模块 `groupList` 里的群——默认空，**需要群管在群里发 `#日报推送开启` 主动加入**（或在锅巴面板里填）。
+
+改过时间后，发 `#日报帮助` 即可看到**当前生效**的推送时间、开关和清理范围（帮助图最下方「定时推送」一栏，按配置实时生成）。
 
 ---
 
@@ -100,26 +104,34 @@ pnpm install --filter=Huitian-daily
 1. **查看默认配置**：所有默认参数位于 `config/default.yaml`。**（⚠️ 请勿直接修改此文件，以免后续更新产生代码冲突）**
 2. **生成用户配置**：首次启动机器人时，系统会自动在 `config/` 下生成 `config.yaml`。（也可手动新建）
 3. **自定义覆盖**：打开 `config/config.yaml`，只写需要修改的字段即可，未写入的字段沿用 `default.yaml`。该文件已加入 `.gitignore`，**绝对不会在更新或上传代码时被覆盖或泄露**。
+4. **列表整体替换**：`groupList`、`targets` 这类列表在 `config.yaml` 里写了就**整个替换**默认值，不会与默认列表逐项合并。
+5. **也可以不手改**：装了锅巴面板的话，直接在网页里改，见下方 [锅巴面板](#锅巴面板可选)。
 
 ### `config.yaml` 配置示例
 
 ```yaml
 # 回天日报推送（聚合报告）
 report:
-  cron: '0 40 8 * * *'                    # 每天 08:40（注意把 ? 换成 *）
-  jitter: 50                              # 启动随机抖动秒数，0 关闭
+  cron: '0 40 8 * * *'                    # 每天 08:40（秒 分 时 日 月 周）
+  jitter: 50                              # 到点后随机延后 0~N 秒，0 关闭
   isAutoPush: true
   groupList: ['123456789', '987654321']   # 填入推送目标群号
+  fetch_retry: 2                          # 单模块（B站/60s/IT/动漫/摸鱼）拉取失败时额外重试次数
+  fetch_retry_delay_ms: 3000
+  push_retry: 3                           # 定时推送时整张日报仍缺模块，等待后重生成的最多轮数
+  push_retry_delay_ms: 60000
 
 # 摸鱼日历推送
 moyu:
   cron: '0 0 10 * * *'
+  jitter: 50
   isAutoPush: true
   groupList: ['123456789']
 
 # 每日番剧推送
 bangumi:
   cron: '0 5 0 * * *'
+  jitter: 0
   isAutoPush: true
   groupList: ['123456789']
 
@@ -127,12 +139,13 @@ bangumi:
 cleanup:
   cron: '0 0 3 * * 0'
   enable: true
-  targets: ['bangumi', 'epic']
+  targets: ['bangumi', 'epic']            # 可选 bangumi / epic / history / huitian_daily / moyu
 
 # 外部 API
 api:
-  six_base: 'https://60s.viki.moe'        # 60s 主接口；国内可换公共实例
-  timeout_ms: 15000
+  six_base: 'https://60s.crystelf.top'    # 60s 接口实例；官方 60s.viki.moe 会被 CF 挑战拦截，默认用公共实例
+  timeout_ms: 15000                       # 单个接口请求超时
+  image_timeout_ms: 8000                  # 渲染前预抓外链图的单张超时
 
 # 指令行为
 command:
@@ -141,11 +154,12 @@ command:
 
 > **常见配置项说明**:
 > * **定时推送时间**：`report.cron / moyu.cron / bangumi.cron`
-> * **定时推送开关**：`isAutoPush`
+> * **定时推送开关**：`isAutoPush`（清缓存是 `cleanup.enable`）
 > * **推送目标**：`groupList`（每个频道独立）
-> * **API 域名**：`api.six_base`（如默认域名访问慢可换公共实例）
+> * **失败重试**：`report.fetch_retry`（单模块）/ `report.push_retry`（整张重生成）
+> * **API 域名**：`api.six_base`（默认实例不可用时可换其它 60s 公共实例或自建）
 
-> **💡 Cron 小贴士**：若 `node-schedule` 不认 `?`（Quartz 风格），请在 `config.yaml` 中把定时表达式从 `0 40 8 * * ?` 改成 `0 40 8 * * *`（把 `?` 替换为 `*` 即可）。
+> **💡 Cron 小贴士**：格式为 6 段「秒 分 时 日 月 周」。周字段写 `?`（Quartz 风格）或 `*` 效果相同，推荐写 `*`，如 `0 40 8 * * *`；锅巴面板里也会显示成 `*`。
 
 ### 锅巴面板（可选）
 
@@ -154,6 +168,7 @@ command:
 - 面板显示的是 `default.yaml` 与 `config.yaml` 合并后的结果；**保存只写 `config.yaml`**，且只写入你改过的字段，`default.yaml` 永远不动，原有注释会保留。
 - 推送时间 / 推送开关在面板保存后**立即重排定时任务，无需重启**；推送群、接口地址、重试参数等本就每次实时读取，也即时生效。
 - 手动编辑 `config.yaml` 修改 cron 或开关时，仍需重启机器人生效。
+- 群里的 `#日报推送开启/关闭` 与面板改的是同一份 `config.yaml`，两边互相可见；写入时都会保留文件里的注释。
 - 安装或更新本插件后，锅巴需重启（或发送 `#锅巴重启`）才会识别到 `guoba.support.js`。
 
 ## 指令示例
@@ -169,9 +184,10 @@ command:
 ## 数据源
 
 - [60s API](https://github.com/vikiboss/60s)（60 秒读懂世界 / 摸鱼日历 / Epic / 历史 / 油价 / B站热搜）
-- [Bangumi API](https://api.bgm.tv/calendar)（番剧周日程）
+- [Bangumi API](https://api.bgm.tv/calendar)（番剧周日程；源站故障时自动切 [AniList](https://anilist.co/) 兜底）
 - [Hitokoto](https://v1.hitokoto.cn/)（每日一言）
 - [IT 之家 RSS](https://www.ithome.com/rss/)（IT 资讯）
+- 节日倒计时：优先用 60s 摸鱼接口；新一年放假安排未公布时，用内置农历库本地推算
 
 ## 风格自定义
 
