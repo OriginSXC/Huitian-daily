@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import fetch from "node-fetch"
 import { api } from "./api.js"
-import { render, cachePath } from "./render.js"
+import { render, cachePath, coverWidth } from "./render.js"
 import { get as cfg } from "./config.js"
 import { upcomingFestivals } from "./festival.js"
 import {
@@ -235,10 +235,19 @@ function jsWeekday(d) { /* Mon=0 .. Sun=6, 对齐 Python */
   return w === 0 ? 6 : w - 1
 }
 
+/**
+ * 番剧封面的候选地址，按优先级排列；抓图时依次尝试，高清档失败就退回小图。
+ * bgm 的 large 是原图（可达数千像素、数 MB），所以走它的缩放接口 /r/<宽度>/ 取合适的一档。
+ */
 function chooseAnimeImage(it) {
   const im = it.images
   if (!im) return ""
-  return im.common || im.grid || im.small || im.medium || im.large || ""
+  const width = coverWidth()
+  const small = im.common || im.medium || im.small || im.grid || ""
+  if (width <= 150 || !im.large) return small || im.large || ""
+  const isBgm = /^https?:\/\/lain\.bgm\.tv\/pic\//.test(im.large)
+  const big = isBgm ? im.large.replace(/^https?:\/\/lain\.bgm\.tv\/pic\//, `https://lain.bgm.tv/r/${width}/pic/`) : im.large
+  return [...new Set([big, small])].filter(Boolean)
 }
 
 function shapeAnimeItem(it) {
@@ -323,7 +332,7 @@ export async function getWeekBangumi() {
 
 export async function getReportImage({ useCache = true, status } = {}) {
   const now = new Date()
-  const file = cachePath("huitian_daily", now)
+  const file = cachePath("huitian_daily", now, `_c${coverWidth()}`)
 
   // 命中当天完整缓存（只有全部模块成功才会写盘）直接返回，省去重复拉取
   if (useCache && fs.existsSync(file)) {

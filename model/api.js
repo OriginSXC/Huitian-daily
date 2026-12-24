@@ -64,8 +64,16 @@ export const api = {
    * 渲染前用它把外链图内联进模板，避免 Chromium 穿代理实时加载外链图
    * 导致 networkidle 一直不触发、goto 超时（整张日报作废）。
    * 非 http(s) 值原样返回（本地路径/已是 data URI 时不动它）。
+   * 传数组则依次尝试，取第一张抓成功的（如高清封面失败退回小图）。
    */
   async fetchImageDataURI(url, timeout) {
+    if (Array.isArray(url)) {
+      for (const u of url) {
+        const got = await this.fetchImageDataURI(u, timeout)
+        if (got) return got
+      }
+      return ""
+    }
     if (typeof url !== "string" || !/^https?:\/\//i.test(url)) {
       return typeof url === "string" ? url : ""
     }
@@ -156,7 +164,7 @@ export const api = {
         pageInfo{ hasNextPage }
         airingSchedules(airingAt_greater:$start, airingAt_lesser:$end, sort:TIME){
           airingAt
-          media{ title{ native romaji english } coverImage{ large medium } averageScore format }
+          media{ title{ native romaji english } coverImage{ extraLarge large medium } averageScore format }
         }
       }
     }`
@@ -185,7 +193,10 @@ export const api = {
         week[wd].items.push({
           name_cn: null,
           name,
-          images: { common: m.coverImage?.large || m.coverImage?.medium || "" },
+          images: {
+            common: m.coverImage?.large || m.coverImage?.medium || "",
+            large: m.coverImage?.extraLarge || "",
+          },
           rating: { score: m.averageScore ? m.averageScore / 10 : null, total: null },
           collection: { doing: null },
           air_date: ymdFromSec(a.airingAt),

@@ -95,6 +95,20 @@ const SCHEMAS = [
   divider("出图清晰度"),
   num("render.scale", "清晰度倍数", "1~3，可填小数；越大越清晰、文件也越大（日报 1 倍约 350KB，2 倍约 1MB）。下一次出图即生效，当天已缓存的图也会按新倍数重新生成", { min: 1, max: 3, step: 0.5 }),
 
+  {
+    field: "render.cover_width",
+    label: "番剧封面清晰度",
+    bottomHelpMessage: "日报「今日新番」和番剧图里封面的原图宽度；高清档拉取失败会自动退回小图。下一次出图即生效",
+    component: "Select",
+    componentProps: {
+      options: [
+        { label: "150px（小图，最省流量）", value: 150 },
+        { label: "200px", value: 200 },
+        { label: "400px（高清，推荐）", value: 400 },
+      ],
+    },
+  },
+
   divider("外部接口"),
   {
     field: "api.six_base",
@@ -120,7 +134,7 @@ const SCHEMAS = [
 
 const FIELDS = SCHEMAS.filter(s => s.field).map(s => s.field)
 const CRON_FIELDS = new Set(SCHEMAS.filter(s => s.component === "EasyCron").map(s => s.field))
-const NUMBER_FIELDS = new Set(SCHEMAS.filter(s => s.component === "InputNumber").map(s => s.field))
+const NUMBER_FIELDS = new Set([...SCHEMAS.filter(s => s.component === "InputNumber").map(s => s.field), "render.cover_width"])
 const GROUP_FIELDS = new Set(SCHEMAS.filter(s => s.component === "GTags").map(s => s.field))
 const BOOL_FIELDS = new Set(SCHEMAS.filter(s => s.component === "Switch").map(s => s.field))
 
@@ -199,6 +213,10 @@ export function planUpdate(data = {}) {
 
     if (f === "render.scale" && !(value >= 1 && value <= 3)) {
       errors.push(`render.scale 清晰度倍数只能填 1~3：${value}`); continue
+    }
+
+    if (f === "render.cover_width" && ![150, 200, 400].includes(value)) {
+      errors.push(`render.cover_width 番剧封面清晰度只能选 150 / 200 / 400：${value}`); continue
     }
 
     const inUser = _.has(user, f)

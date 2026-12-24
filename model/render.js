@@ -93,12 +93,25 @@ export async function render(name, data = {}, opts = {}) {
   return seg
 }
 
-/** 按天缓存的图片路径；文件名带清晰度倍数，改了倍数就不会命中旧图（1 倍沿用原文件名） */
-export function cachePath(feature, dateLike = new Date()) {
+const COVER_WIDTHS = [150, 200, 400]
+const COVER_DEFAULT = 400
+
+/** 番剧封面宽度（render.cover_width）：bgm 只提供固定几档，填了别的取不小于它的最近一档 */
+export function coverWidth() {
+  const n = Number(cfg("render").cover_width ?? COVER_DEFAULT)
+  if (!Number.isFinite(n) || n <= 0) return COVER_DEFAULT
+  return COVER_WIDTHS.find(w => w >= n) ?? COVER_WIDTHS.at(-1)
+}
+
+/**
+ * 按天缓存的图片路径；文件名带清晰度倍数，改了倍数就不会命中旧图（1 倍沿用原文件名）
+ * @param variant  其它会影响出图的配置（如封面宽度），一并写进文件名
+ */
+export function cachePath(feature, dateLike = new Date(), variant = "") {
   const d = dateLike instanceof Date ? dateLike : new Date(dateLike)
   const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
   const scale = renderScale()
-  return path.join(RES, "cache", feature, `${ymd}${scale === 1 ? "" : `@${scale}x`}.png`)
+  return path.join(RES, "cache", feature, `${ymd}${scale === 1 ? "" : `@${scale}x`}${variant}.png`)
 }
 
 export function clearCache(feature) {
