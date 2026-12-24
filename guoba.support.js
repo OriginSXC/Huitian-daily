@@ -92,6 +92,9 @@ const SCHEMAS = [
     componentProps: { mode: "multiple", options: CACHE_OPTIONS, placeholder: "选择要清理的缓存" },
   },
 
+  divider("出图清晰度"),
+  num("render.scale", "清晰度倍数", "1~3，可填小数；越大越清晰、文件也越大（日报 1 倍约 350KB，2 倍约 1MB）。下一次出图即生效，当天已缓存的图也会按新倍数重新生成", { min: 1, max: 3, step: 0.5 }),
+
   divider("外部接口"),
   {
     field: "api.six_base",
@@ -192,6 +195,10 @@ export function planUpdate(data = {}) {
     }
     if (f === "api.six_base" && !/^https?:\/\/\S+$/i.test(value)) {
       errors.push(`api.six_base 必须是 http(s) 地址：${value}`); continue
+    }
+
+    if (f === "render.scale" && !(value >= 1 && value <= 3)) {
+      errors.push(`render.scale 清晰度倍数只能填 1~3：${value}`); continue
     }
 
     const inUser = _.has(user, f)

@@ -35,6 +35,7 @@
 - ✅ **数据源兜底**：Bangumi 宕机自动切 AniList；节假日安排未公布时用本地农历推算节日倒计时
 - ✅ **按天缓存**：同一天的相同图直接命中缓存返回，秒级响应
 - ✅ **锅巴面板**：全部配置可在 [锅巴](https://github.com/guoba-yunzai/guoba-plugin) 网页里改，推送时间保存即生效，无需重启
+- ✅ **清晰度可调**：`render.scale` 1~3 倍出图，默认 2 倍，排版不变、文字更清晰
 - ✅ **派蒙主题**：星空蓝紫 `#5b6ec9` 主色，柔和圆角，统一卡片风格
 
 ## 指令列表（`#` 前缀可选）
@@ -141,6 +142,10 @@ cleanup:
   enable: true
   targets: ['bangumi', 'epic']            # 可选 bangumi / epic / history / huitian_daily / moyu
 
+# 出图清晰度
+render:
+  scale: 2                                # 倍数 1~3，可填小数；越大越清晰、文件也越大
+
 # 外部 API
 api:
   six_base: 'https://60s.crystelf.top'    # 60s 接口实例；官方 60s.viki.moe 会被 CF 挑战拦截，默认用公共实例
@@ -157,13 +162,14 @@ command:
 > * **定时推送开关**：`isAutoPush`（清缓存是 `cleanup.enable`）
 > * **推送目标**：`groupList`（每个频道独立）
 > * **失败重试**：`report.fetch_retry`（单模块）/ `report.push_retry`（整张重生成）
+> * **出图清晰度**：`render.scale`，对所有由插件渲染的图生效（60s早报是官方海报，不受影响）。日报 1 倍约 608px 宽 / 350KB，2 倍约 1216px 宽 / 1MB，3 倍约 1.6MB；下一次出图即生效，当天已缓存的图也会按新倍数重新生成。每周番剧图很长，2 倍约 3.5MB，嫌大可调低
 > * **API 域名**：`api.six_base`（默认实例不可用时可换其它 60s 公共实例或自建）
 
 > **💡 Cron 小贴士**：格式为 6 段「秒 分 时 日 月 周」。周字段写 `?`（Quartz 风格）或 `*` 效果相同，推荐写 `*`，如 `0 40 8 * * *`；锅巴面板里也会显示成 `*`。
 
 ### 锅巴面板（可选）
 
-已安装 [锅巴插件 (Guoba-Plugin)](https://github.com/guoba-yunzai/guoba-plugin) 时，可在锅巴面板 →「插件」→「回天日报」里直接查看和修改上面全部配置项（推送时间、推送群、各类开关、重试参数、接口地址等），无需手改 YAML。
+已安装 [锅巴插件 (Guoba-Plugin)](https://github.com/guoba-yunzai/guoba-plugin) 时，可在锅巴面板 →「插件」→「回天日报」里直接查看和修改上面全部配置项（推送时间、推送群、各类开关、重试参数、出图清晰度、接口地址等），无需手改 YAML。
 
 - 面板显示的是 `default.yaml` 与 `config.yaml` 合并后的结果；**保存只写 `config.yaml`**，且只写入你改过的字段，`default.yaml` 永远不动，原有注释会保留。
 - 推送时间 / 推送开关在面板保存后**立即重排定时任务，无需重启**；推送群、接口地址、重试参数等本就每次实时读取，也即时生效。

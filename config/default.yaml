@@ -35,6 +35,10 @@ cleanup:
   enable: true
   targets: ['bangumi', 'epic'] # 仅清这两类缓存（其它保留按天 cache）
 
+# 出图清晰度（日报 / 摸鱼 / 番剧 / 帮助 / 历史 / Epic / 油价 都生效；60s早报是官方海报，不受影响）
+render:
+  scale: 2                     # 倍数 1~3，可填小数；越大越清晰、文件也越大。日报：1=608px 宽约 350KB，2=1216px 约 1MB
+
 # 外部 API
 api:
   six_base: 'https://60s.crystelf.top'  # 60s 主接口；viki.moe 被 CF 挑战拦截(403)，默认改用公共实例

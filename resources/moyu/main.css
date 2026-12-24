@@ -14,8 +14,7 @@ body {
   font-family: "Microsoft YaHei", sans-serif;
   display: flex;
   align-items: flex-start;
-  max-width: 1400px;
-  margin: 0 auto;
+  width: 800px; /* 固定宽度：不随视口变，缩放倍数才不会改变排版 */
   flex-direction: row;
   justify-content: flex-start;
 }

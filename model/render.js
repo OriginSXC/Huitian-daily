@@ -1,6 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import puppeteer from "../../../lib/puppeteer/puppeteer.js"
+import { get as cfg } from "./config.js"
 
 const PLUGIN_ROOT = path.resolve("./plugins/Huitian-daily")
 const RES = path.join(PLUGIN_ROOT, "resources")
@@ -9,6 +10,17 @@ const RES = path.join(PLUGIN_ROOT, "resources")
 // 导致 screenshot 永久挂起 → 定时任务 promise 一直 pending → 永不广播、任务无 [完成]。
 // 用一个外层 race 兜底，超时就当渲染失败返回 false，让任务能收尾（下一轮/次日再试）。
 const RENDER_TIMEOUT_MS = 60_000
+
+const SCALE_MIN = 1
+const SCALE_MAX = 3
+const SCALE_DEFAULT = 2
+
+/** 出图清晰度倍数（render.scale），每次实时读配置；超出 1~3 的收回到边界，填错按默认 */
+export function renderScale() {
+  const n = Number(cfg("render").scale ?? SCALE_DEFAULT)
+  if (!Number.isFinite(n) || n <= 0) return SCALE_DEFAULT
+  return Math.min(SCALE_MAX, Math.max(SCALE_MIN, n))
+}
 
 function withTimeout(promise, ms, label) {
   let timer
@@ -46,6 +58,7 @@ export async function render(name, data = {}, opts = {}) {
         puppeteer.screenshot(`huitian-daily-${name}`, {
           tplFile,
           _base,
+          _scale: renderScale(),
           ...data,
           ...passthrough,
         }),
@@ -80,10 +93,12 @@ export async function render(name, data = {}, opts = {}) {
   return seg
 }
 
+/** 按天缓存的图片路径；文件名带清晰度倍数，改了倍数就不会命中旧图（1 倍沿用原文件名） */
 export function cachePath(feature, dateLike = new Date()) {
   const d = dateLike instanceof Date ? dateLike : new Date(dateLike)
   const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
-  return path.join(RES, "cache", feature, `${ymd}.png`)
+  const scale = renderScale()
+  return path.join(RES, "cache", feature, `${ymd}${scale === 1 ? "" : `@${scale}x`}.png`)
 }
 
 export function clearCache(feature) {
