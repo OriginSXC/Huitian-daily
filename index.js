@@ -1,4 +1,5 @@
 import fs from "node:fs"
+import { VERSION } from "./model/version.js"
 
 const files = fs.readdirSync("./plugins/Huitian-daily/apps").filter(f => f.endsWith(".js"))
 
@@ -17,7 +18,7 @@ for (let i = 0; i < files.length; i++) {
 }
 
 logger.info("------------------------")
-logger.info("回天日报 (Huitian-daily) v1.0.0 已加载")
+logger.info(`回天日报 (Huitian-daily) v${VERSION} 已加载`)
 logger.info("------------------------")
 
 export { apps }

@@ -5,6 +5,7 @@
     <base href="{{_base}}" />
     <title>Bangumi 番剧日程</title>
     <link rel="stylesheet" href="main.css" />
+    <link rel="stylesheet" href="../common/created-by.css" />
     <style>body { zoom: {{_scale}}; }</style>
   </head>
   <body>
@@ -63,6 +64,8 @@
         {{/if}}
       </div>
       {{/each}}
+
+      <div class="created-by">Created By {{_created.botName}}<span class="version">{{_created.botVersion}}</span> &amp; {{_created.pluginName}}<span class="version">{{_created.pluginVersion}}</span></div>
     </div>
   </body>
 </html>

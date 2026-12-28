@@ -5,6 +5,7 @@
     <base href="{{_base}}" />
     <title>摸鱼日历 - 今日摸鱼指数查询</title>
     <link rel="stylesheet" href="main.css" />
+    <link rel="stylesheet" href="../common/created-by.css" />
     <style>body { zoom: {{_scale}}; }</style>
   </head>
   <body>
@@ -100,6 +101,8 @@
         <span id="footer-quote">{{footer_quote}}</span><br />
         <span class="footer-note">本页面仅供精神放松使用，对老板无效。</span>
       </div>
+
+      <div class="created-by">Created By {{_created.botName}}<span class="version">{{_created.botVersion}}</span> &amp; {{_created.pluginName}}<span class="version">{{_created.pluginVersion}}</span></div>
     </div>
 
   </body>

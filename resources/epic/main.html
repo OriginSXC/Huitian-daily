@@ -5,6 +5,7 @@
     <base href="{{_base}}" />
     <title>Epic 免费游戏</title>
     <link rel="stylesheet" href="main.css" />
+    <link rel="stylesheet" href="../common/created-by.css" />
     <style>body { zoom: {{_scale}}; }</style>
   </head>
   <body>
@@ -41,6 +42,8 @@
         </div>
       </div>
       {{/each}}
+
+      <div class="created-by">Created By {{_created.botName}}<span class="version">{{_created.botVersion}}</span> &amp; {{_created.pluginName}}<span class="version">{{_created.pluginVersion}}</span></div>
     </div>
   </body>
 </html>

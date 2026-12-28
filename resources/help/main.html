@@ -5,6 +5,7 @@
     <base href="{{_base}}" />
     <title>回天日报 · 帮助</title>
     <link rel="stylesheet" href="main.css" />
+    <link rel="stylesheet" href="../common/created-by.css" />
     <style>body { zoom: {{_scale}}; }</style>
   </head>
   <body>
@@ -39,6 +40,7 @@
         定时任务：{{schedule_lines.length}} 项｜
         数据源：60s API · Bangumi · Hitokoto · B站 · IT之家｜
         作者：{{author}}
+        <div class="created-by">Created By {{_created.botName}}<span class="version">{{_created.botVersion}}</span> &amp; {{_created.pluginName}}<span class="version">{{_created.pluginVersion}}</span></div>
       </div>
     </div>
   </body>

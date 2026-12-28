@@ -5,6 +5,7 @@
     <base href="{{_base}}" />
     <title>今日油价</title>
     <link rel="stylesheet" href="main.css" />
+    <link rel="stylesheet" href="../common/created-by.css" />
     <style>body { zoom: {{_scale}}; }</style>
   </head>
   <body>
@@ -33,6 +34,8 @@
           {{/each}}
         </tbody>
       </table>
+
+      <div class="created-by">Created By {{_created.botName}}<span class="version">{{_created.botVersion}}</span> &amp; {{_created.pluginName}}<span class="version">{{_created.pluginVersion}}</span></div>
     </div>
   </body>
 </html>

@@ -2,6 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import puppeteer from "../../../lib/puppeteer/puppeteer.js"
 import { get as cfg } from "./config.js"
+import { CREATED_BY } from "./version.js"
 
 const PLUGIN_ROOT = path.resolve("./plugins/Huitian-daily")
 const RES = path.join(PLUGIN_ROOT, "resources")
@@ -59,6 +60,7 @@ export async function render(name, data = {}, opts = {}) {
           tplFile,
           _base,
           _scale: renderScale(),
+          _created: CREATED_BY,
           ...data,
           ...passthrough,
         }),

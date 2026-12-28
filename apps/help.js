@@ -1,6 +1,7 @@
 import path from "node:path"
 import { render } from "../model/render.js"
 import { scheduleItems } from "../model/scheduleText.js"
+import { VERSION } from "../model/version.js"
 
 const PLUGIN_ROOT = path.resolve("./plugins/Huitian-daily")
 const PAIMON_URL = `file://${path.join(PLUGIN_ROOT, "resources/huitian_daily/res/image/paimon.jpg")}`
@@ -58,7 +59,7 @@ export class HuitianHelp extends plugin {
     const sections = [...SECTIONS, scheduleSection()]
     try {
       const img = await render("help", {
-        version: "1.0.0",
+        version: VERSION,
         author: "回天一梦",
         paimon_src: PAIMON_URL,
         sections,

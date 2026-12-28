@@ -1,6 +1,7 @@
 import fetch from "node-fetch"
 import { OtherApi } from "./constants.js"
 import { get as cfg } from "./config.js"
+import { VERSION } from "./version.js"
 
 const UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
@@ -8,7 +9,7 @@ const UA =
 
 // bgm.tv 要求非浏览器客户端用「应用名/版本 (项目主页)」标识 UA，并会封禁浏览器/请求库默认 UA。
 // https://github.com/bangumi/api 见 README 的 User-Agent 约定。
-const BGM_UA = "OriginSXC/Huitian-daily/1.0.0 (https://github.com/OriginSXC/Huitian-daily)"
+const BGM_UA = `OriginSXC/Huitian-daily/${VERSION} (https://github.com/OriginSXC/Huitian-daily)`
 
 function apiCfg() { return cfg("api") }
 
