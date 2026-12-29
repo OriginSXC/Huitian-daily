@@ -59,6 +59,7 @@ export async function render(name, data = {}, opts = {}) {
         puppeteer.screenshot(`huitian-daily-${name}`, {
           tplFile,
           _base,
+          // 模板用 transform 放大 #container；别换成 zoom，Chromium 128 之前量到的仍是原尺寸，会只截到左上角
           _scale: renderScale(),
           _created: CREATED_BY,
           ...data,
