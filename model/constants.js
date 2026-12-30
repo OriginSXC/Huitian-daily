@@ -1,14 +1,3 @@
-const SIX_BASE = "https://60s.viki.moe"
-
-export const SixAPI = {
-  today60s:      `${SIX_BASE}/v2/60s`,
-  moyu:          `${SIX_BASE}/v2/moyu`,
-  fuelPrice:     `${SIX_BASE}/v2/fuel-price`,
-  epic:          `${SIX_BASE}/v2/epic`,
-  todayHistory:  `${SIX_BASE}/v2/today-in-history`,
-  bili:          `${SIX_BASE}/v2/bili`,
-}
-
 export const OtherApi = {
   hitokoto: "https://v1.hitokoto.cn/?c=a",
   biliHot:  "https://s.search.bilibili.com/main/hotword",

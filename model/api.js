@@ -13,17 +13,28 @@ const BGM_UA = `OriginSXC/Huitian-daily/${VERSION} (https://github.com/OriginSXC
 
 function apiCfg() { return cfg("api") }
 
-/** 按用户配置的 six_base 覆盖默认端点；缺省回退到内置 60s.viki.moe */
-function SixAPI() {
-  const base = (apiCfg().six_base || "https://60s.viki.moe").replace(/\/+$/, "")
-  return {
-    today60s:     `${base}/v2/60s`,
-    moyu:         `${base}/v2/moyu`,
-    fuelPrice:    `${base}/v2/fuel-price`,
-    epic:         `${base}/v2/epic`,
-    todayHistory: `${base}/v2/today-in-history`,
-    bili:         `${base}/v2/bili`,
+const SIX_DEFAULT = "https://60s.b23.run"
+const LEGACY_TTL = 6 * 3600e3
+const legacyUntil = new Map() // 只支持 v2 的旧实例 → 到期时间，期内不再先试 v3
+
+/**
+ * 请求 60s 接口：优先 v3（直接返回业务数据），实例还没升级时退回 v2（{ code, message, data } 包装）。
+ * v2 官方 2027-07-01 停服，仅为兼容用户自填的旧实例；两版字段名不同，由调用方归一成 v3 的写法。
+ */
+async function sixGet(v3Path, v2Path) {
+  const base = (apiCfg().six_base || SIX_DEFAULT).replace(/\/+$/, "")
+  if (!(legacyUntil.get(base) > Date.now())) {
+    try {
+      return await getJson(`${base}/v3/${v3Path}`)
+    } catch (e) {
+      if (e.status !== 404) throw e
+    }
   }
+  const j = await getJson(`${base}/v2/${v2Path}`)
+  // v2 出错时也可能是 HTTP 200，要看 code
+  if (j?.code !== 200) throw new Error(`${j?.message || "返回异常"} ${base}/v2/${v2Path}`)
+  legacyUntil.set(base, Date.now() + LEGACY_TTL)
+  return j.data
 }
 
 // AniList 兜底用：airingAt 是绝对秒级时间戳，统一按 CST(UTC+8) 折算“放送在星期几/哪天”
@@ -40,7 +51,7 @@ async function getJson(url, opts = {}) {
   const timer = setTimeout(() => ctl.abort(), opts.timeout ?? apiCfg().timeout_ms ?? 15_000)
   try {
     const res = await fetch(url, { ...opts, signal: ctl.signal })
-    if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`)
+    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} ${url}`), { status: res.status })
     return await res.json()
   } finally {
     clearTimeout(timer)
@@ -95,22 +106,41 @@ export const api = {
       clearTimeout(timer)
     }
   },
-  /** 60s 读世界 */
-  async get60s()         { return getJson(SixAPI().today60s) },
-  /** 摸鱼日历元数据（节假日/进度等） */
-  async getMoyu()        { return getJson(SixAPI().moyu) },
+  /** 60s 读世界：{ date, image, news: string[] } */
+  async get60s() {
+    const d = await sixGet("60s", "60s")
+    // v3 的新闻条目可能带链接（{ title, url }），统一成纯文本
+    return { ...d, news: (d?.news || []).map(n => (typeof n === "string" ? n : n?.title)).filter(Boolean) }
+  },
   /** 油价 */
   async getFuelPrice(region = "昆山") {
-    const u = `${SixAPI().fuelPrice}?region=${encodeURIComponent(region)}`
-    const json = await getJson(u)
-    return json?.data
+    const q = encodeURIComponent(region)
+    return sixGet(`fuel-price?location=${q}`, `fuel-price?region=${q}`)
   },
   /** Epic 免费游戏 */
-  async getEpicFree()    { return getJson(SixAPI().epic) },
+  async getEpicFree() {
+    const list = await sixGet("epic", "epic")
+    const now = Date.now()
+    return (Array.isArray(list) ? list : []).map(g => {
+      const startAt = g.freeStartAt ?? g.free_start_at
+      const endAt = g.freeEndAt ?? g.free_end_at
+      return {
+        title: g.title,
+        cover: g.cover,
+        seller: g.seller,
+        description: g.description,
+        originalPriceText: g.originalPriceText ?? g.original_price_desc,
+        freeStart: g.freeStart ?? g.free_start,
+        freeEnd: g.freeEnd ?? g.free_end,
+        // 旧实例的 is_free_now 判断有误，有时间戳就自己算
+        isFreeNow: startAt ? now >= startAt && (!endAt || now < endAt) : !!(g.isFreeNow ?? g.is_free_now),
+      }
+    })
+  },
   /** 历史上的今天 */
   async getTodayInHistory() {
-    const j = await getJson(SixAPI().todayHistory)
-    return j?.data
+    const d = await sixGet("history", "today-in-history")
+    return d && { ...d, items: d.items?.map(it => ({ ...it, type: it.type ?? it.event_type })) }
   },
   /** 一言 */
   async getHitokoto()    { return getJson(OtherApi.hitokoto) },

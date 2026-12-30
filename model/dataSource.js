@@ -4,6 +4,7 @@ import { api } from "./api.js"
 import { render, cachePath, coverWidth } from "./render.js"
 import { get as cfg } from "./config.js"
 import { upcomingFestivals } from "./festival.js"
+import { getMoyuCalendar } from "./holiday.js"
 import {
   WeekDay, MoyuData, getZodiac, numToCn,
   MAIN_CHINA_CITIES, HistoryEventType,
@@ -117,8 +118,8 @@ export async function get60sImage() {
   let date = ""
   try {
     const j = await api.get60s()
-    if (j?.data?.image) return segment.image(j.data.image)
-    date = j?.data?.date || ""
+    if (j.image) return segment.image(j.image)
+    date = j.date || ""
   } catch (e) {
     logger.warn(`[Huitian-daily] 60s API 失败，改用静态图镜像: ${e.message}`)
   }
@@ -172,7 +173,7 @@ export async function getHistoryImage() {
     const by = /^\d+$/.test(b.year) ? Number(b.year) : 0
     return ay - by
   }).map(it => {
-    const t = HistoryEventType[it.event_type] || HistoryEventType.event
+    const t = HistoryEventType[it.type] || HistoryEventType.event
     return { ...it, _label: t.label, _color: t.color, _emoji: t.emoji }
   })
   const ctx = {
@@ -187,8 +188,7 @@ export async function getHistoryImage() {
 export async function getEpicImage() {
   const today = new Date()
   const file = cachePath("epic", today)
-  const j = await api.getEpicFree()
-  const games = j?.data || []
+  const games = await api.getEpicFree()
   if (!games.length) throw new Error("epic API 返回空")
   const ctx = {
     games: games.map(g => ({
@@ -345,46 +345,43 @@ export async function getReportImage({ useCache = true, status } = {}) {
   const retry = rc.fetch_retry ?? 2
   const delay = rc.fetch_retry_delay_ms ?? 3000
 
-  // 摸鱼 API 在源代码里是同步等待的（不走 allSettled）；这里保持一致优先尝试
+  // 摸鱼日历本地计算（60s v3 已不提供该接口）
   let currentHoliday = ""
   let nextHoliday = []
   let dataFestival = null
   let monthCn = `${numToCn(now.getMonth() + 1)}月`
   let dayCn   = `${numToCn(now.getDate())}日`
 
-  const moyuD = await fetchModule("摸鱼日历", async () => {
-    const moyu = await api.getMoyu()
-    return moyu?.data ?? null
-  }, retry, delay)
+  const moyuD = await fetchModule("摸鱼日历", () => getMoyuCalendar(now), retry, delay)
 
   if (moyuD) {
     const d = moyuD
-    monthCn = d.date.lunar.monthCN
-    dayCn   = d.date.lunar.dayCN
+    if (d.lunar) {
+      monthCn = d.lunar.monthCN
+      dayCn   = d.lunar.dayCN
+    }
     if (d.currentHoliday) {
       currentHoliday = `【${d.currentHoliday.name}】假期进行中`
-    } else if (d.today.isWorkday) {
-      currentHoliday = d.today.isWeekend
+    } else if (d.isWorkday) {
+      currentHoliday = d.isWeekend
         ? "悲报: 今天周末要调休上班，但也要坚持摸鱼"
         : "工作日：低调摸鱼，注意老板"
-    } else if (d.today.isWeekend) {
+    } else {
       currentHoliday = "太好了！今天是周末，可以愉快摸鱼！"
-    } else if (d.today.isHoliday) {
-      currentHoliday = `节假日：${d.today.holidayName}，尽情摸鱼吧！`
     }
     dataFestival = [
-      ["周末", d.countdown.toWeekEnd],
-      ["周五", d.countdown.toFriday],
+      ["周末", d.toWeekEnd],
+      ["周五", d.toFriday],
     ]
-    // 上游在新一年节假日未公布时 nextHoliday 为 null，此时用本地农历推算兜底，都没有就不显示
+    // 新一年放假安排未公布时 nextHoliday 为 null，此时用本地农历推算兜底，都没有就不显示
     if (d.nextHoliday) {
-      dataFestival.push([d.nextHoliday.name, d.nextHoliday.until])
+      dataFestival.push([d.nextHoliday.name.split("、")[0], d.nextHoliday.until]) // 连放时名字形如"中秋节、国庆节"
       nextHoliday = [
         `下个带薪摸鱼日【${d.nextHoliday.name}】`,
         `开始时间：${d.nextHoliday.date}`,
         `可摸时长：${d.nextHoliday.duration}天`,
         `是否调休：${
-          d.nextHoliday.workdays?.length ? d.nextHoliday.workdays.join("，") : "无需调休，爽"
+          d.nextHoliday.workdays.length ? `${d.nextHoliday.workdays.join("、")} 上班` : "无需调休，爽"
         }`,
       ]
     } else {
@@ -409,8 +406,7 @@ export async function getReportImage({ useCache = true, status } = {}) {
       return Array.isArray(v?.list) ? v.list.slice(0, 11).map(i => [i.show_name, i.icon]) : null
     }, retry, delay),
     fetchModule("60秒读世界", async () => {
-      const v = await api.get60s()
-      const news = v?.data?.news || []
+      const { news } = await api.get60s()
       return news.length ? news.slice(0, 11) : null
     }, retry, delay),
     fetchModule("IT资讯", async () => {

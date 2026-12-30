@@ -150,7 +150,7 @@ render:
 
 # 外部 API
 api:
-  six_base: 'https://60s.crystelf.top'    # 60s 接口实例；官方 60s.viki.moe 会被 CF 挑战拦截，默认用公共实例
+  six_base: 'https://60s.b23.run'         # 60s 接口实例，优先用 v3、旧实例自动退回 v2；官方 60s.viki.moe 会被 CF 挑战拦截，默认用公共实例
   timeout_ms: 15000                       # 单个接口请求超时
   image_timeout_ms: 8000                  # 渲染前预抓外链图的单张超时
 
@@ -192,11 +192,11 @@ command:
 
 ## 数据源
 
-- [60s API](https://github.com/vikiboss/60s)（60 秒读懂世界 / 摸鱼日历 / Epic / 历史 / 油价 / B站热搜）
+- [60s API](https://github.com/vikiboss/60s)（60 秒读懂世界 / Epic / 历史 / 油价）
 - [Bangumi API](https://api.bgm.tv/calendar)（番剧周日程；源站故障时自动切 [AniList](https://anilist.co/) 兜底）
 - [Hitokoto](https://v1.hitokoto.cn/)（每日一言）
 - [IT 之家 RSS](https://www.ithome.com/rss/)（IT 资讯）
-- 节日倒计时：优先用 60s 摸鱼接口；新一年放假安排未公布时，用内置农历库本地推算
+- 放假与调休：[ShuYZ 中国节假日日历](https://github.com/lanceliao/china-holiday-calender)，备用 [chinese-days](https://github.com/vsme/chinese-days)，本地计算；联网取不到时用内置的一份，新一年安排未公布时用内置农历库推算节日
 
 ## 风格自定义
 

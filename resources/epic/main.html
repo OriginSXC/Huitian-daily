@@ -26,14 +26,14 @@
         <div class="info">
           <div class="info-head">
             <div class="game-title">{{g.title}}</div>
-            {{if g.is_free_now}}
+            {{if g.isFreeNow}}
               <span class="tag tag-free">FREE NOW</span>
             {{else}}
               <span class="tag tag-upcoming">UPCOMING</span>
             {{/if}}
           </div>
-          <div class="meta">发行商：{{g.seller}}　·　原价：{{g.original_price_desc}}</div>
-          <div class="meta">免费时间：{{g.free_start}} → {{g.free_end}}</div>
+          <div class="meta">发行商：{{g.seller}}　·　原价：{{g.originalPriceText}}</div>
+          <div class="meta">免费时间：{{g.freeStart}} → {{g.freeEnd}}</div>
           <div class="desc">
             {{each g._desc_lines line}}
               <div>{{line}}</div>

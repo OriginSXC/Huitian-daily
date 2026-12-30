@@ -113,10 +113,10 @@ const SCHEMAS = [
   {
     field: "api.six_base",
     label: "60s 接口地址",
-    bottomHelpMessage: "60s API 实例根地址（60s/摸鱼/油价/Epic/历史上的今天/B站热点 都走它）。当天已生成的图会命中缓存，改完次日或清缓存后可见",
+    bottomHelpMessage: "60s API 实例根地址（60s/历史上的今天/Epic/油价 都走它），v3、v2 实例都支持。当天已生成的图会命中缓存，改完次日或清缓存后可见",
     component: "Input",
     required: true,
-    componentProps: { placeholder: "https://60s.crystelf.top" },
+    componentProps: { placeholder: "https://60s.b23.run" },
   },
   {
     field: "api.alapi_token",

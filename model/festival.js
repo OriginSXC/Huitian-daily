@@ -3,7 +3,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 /**
- * 本地节日倒计时：不依赖上游节假日数据（新一年放假安排未公布时 60s 接口 nextHoliday 为 null），
+ * 本地节日倒计时：不依赖放假安排（新一年的安排通常 11 月前后才公布），
  * 用 resources/moyu/solarlunar.min.js 算公历/农历节日。摸鱼日历与日报共用。
  */
 
@@ -46,6 +46,12 @@ function festivalDate(lib, f, year) {
 }
 
 const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+
+/** 当天农历，如 { monthCN: "冬月", dayCN: "廿二" }；农历库不可用时返回 null */
+export function lunarOf(d) {
+  const r = loadLunar()?.solar2lunar(d.getFullYear(), d.getMonth() + 1, d.getDate())
+  return r && r !== -1 ? { monthCN: r.monthCn, dayCN: r.dayCn } : null
+}
 
 /**
  * 各节日下一次到来的日期与剩余天数（不含当天），按时间先后排序。
