@@ -203,11 +203,15 @@ export async function getEpicImage() {
 export async function getOilImage(region) {
   const list = region ? [region] : MAIN_CHINA_CITIES
   const results = await Promise.all(list.map(c => safe(api.getFuelPrice(c))))
+  // 备用源只有省级价格，深圳会和广东重复，按地区去重
+  const seen = new Set()
   const ok = results.filter(r => r.ok && r.v).map(r => r.v)
+    .filter(d => !seen.has(d.region) && seen.add(d.region))
   if (!ok.length) return "获取油价信息失败 QAQ"
 
-  const trend = ok[0].trend
-  let tip = "暂无趋势数据"
+  const main = ok.find(d => d.trend) || ok[0]
+  const { trend } = main
+  let tip = main.note || "暂无趋势数据"
   if (trend) {
     tip = trend.description
     tip += trend.direction === "上调"
@@ -219,13 +223,13 @@ export async function getOilImage(region) {
   const rows = ok.map(d => {
     const row = { 地区: d.region }
     for (const item of d.items || []) {
-      row[item.name] = String(item.price)
+      row[item.name] = Number(item.price) > 0 ? Number(item.price).toFixed(2) : ""
       columnsSet.add(item.name)
     }
     return row
   })
   const columns = ["地区", ...Array.from(columnsSet)]
-  return render("oil", { columns, rows, tip, updated: ok[0].updated || "" })
+  return render("oil", { columns, rows, tip, updated: main.updated || "" })
 }
 
 /* ---------------- 番剧 ---------------- */

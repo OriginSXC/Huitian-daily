@@ -1,3 +1,6 @@
+import fs from "node:fs"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
 import fetch from "node-fetch"
 import { OtherApi } from "./constants.js"
 import { get as cfg } from "./config.js"
@@ -14,6 +17,7 @@ const BGM_UA = `OriginSXC/Huitian-daily/${VERSION} (https://github.com/OriginSXC
 function apiCfg() { return cfg("api") }
 
 const SIX_DEFAULT = "https://60s.b23.run"
+const FUEL_REGIONS = path.join(path.dirname(fileURLToPath(import.meta.url)), "../resources/oil/regions.json")
 const LEGACY_TTL = 6 * 3600e3
 const legacyUntil = new Map() // 只支持 v2 的旧实例 → 到期时间，期内不再先试 v3
 
@@ -70,6 +74,59 @@ async function getText(url, opts = {}) {
   }
 }
 
+// 油价备用源：东方财富数据中心（省级，随国内成品油调价更新）。60s 的油价来自单一网站，它宕机时所有实例都查不到
+const FUEL_BACKUP_TTL = 3600e3
+let fuelBackup = null // { at, promise: Map<省份, 归一后的油价> }
+
+function loadFuelBackup() {
+  if (fuelBackup && Date.now() - fuelBackup.at < FUEL_BACKUP_TTL) return fuelBackup.promise
+  const promise = (async () => {
+    // 按日期倒序取最近几次调价，每个省留最新一条（调价当天各省可能不是同时更新）
+    const j = await getJson(`${OtherApi.fuelBackup}&sortColumns=DIM_DATE,CITYNAME&sortTypes=-1,1&pageSize=100&pageNumber=1`)
+    const map = new Map()
+    for (const r of j?.result?.data || []) {
+      if (map.has(r.CITYNAME)) continue
+      const items = [["92#汽油", r.V92], ["95#汽油", r.V95], ["0#柴油", r.V0]]
+        .filter(([, v]) => Number(v) > 0)
+        .map(([name, v]) => ({ name, price: Number(Number(v).toFixed(2)) }))
+      if (!items.length) continue
+      const date = String(r.DIM_DATE || "").slice(0, 10)
+      const diff = Number(r.ZDE92) || 0
+      map.set(r.CITYNAME, {
+        region: r.CITYNAME,
+        trend: null,
+        note: `最近一次调价：${date}，92#汽油每升${diff ? `${diff > 0 ? "上调" : "下调"} ${Math.abs(diff).toFixed(2)} 元` : "价格未变"}`,
+        items,
+        updated: `${date} 调价 · 数据：东方财富`,
+      })
+    }
+    if (!map.size) throw new Error("油价备用源返回空")
+    return map
+  })()
+  fuelBackup = { at: Date.now(), promise }
+  promise.catch(() => { if (fuelBackup?.promise === promise) fuelBackup = null }) // 失败不缓存
+  return promise
+}
+
+let fuelRegions = null
+/** 地名 → 所属省份（备用源只有省级价格）。匹配规则同 60s：按结尾匹配，取最短的那个 */
+function provinceOf(name) {
+  fuelRegions ??= Object.entries(JSON.parse(fs.readFileSync(FUEL_REGIONS, "utf8")))
+  for (const key of [name, name.replace(/((壮族|回族|维吾尔)?自治区|自治州|地区|[省市区县])$/, "")]) {
+    if (key.length < 2) continue
+    let best = null
+    for (const [province, subs] of fuelRegions) {
+      if (province === key) return province
+      for (const sub of subs ? subs.split(" ") : []) {
+        const full = province + sub
+        if (full.endsWith(key) && (!best || full.length < best.len)) best = { province, len: full.length }
+      }
+    }
+    if (best) return best.province
+  }
+  return null
+}
+
 export const api = {
   /**
    * 抓取远程图片并转成 base64 data URI，失败/超时返回空串。
@@ -112,10 +169,20 @@ export const api = {
     // v3 的新闻条目可能带链接（{ title, url }），统一成纯文本
     return { ...d, news: (d?.news || []).map(n => (typeof n === "string" ? n : n?.title)).filter(Boolean) }
   },
-  /** 油价 */
+  /** 油价：60s 接口优先（精确到市县），失败或没有价格时用备用源的省级价格 */
   async getFuelPrice(region = "昆山") {
     const q = encodeURIComponent(region)
-    return sixGet(`fuel-price?location=${q}`, `fuel-price?region=${q}`)
+    let err
+    try {
+      const d = await sixGet(`fuel-price?location=${q}`, `fuel-price?region=${q}`)
+      if (d?.items?.some(it => Number(it.price) > 0)) return d
+      err = new Error("60s 油价返回空")
+    } catch (e) { err = e }
+    const province = provinceOf(region)
+    const backup = province && (await loadFuelBackup()).get(province)
+    if (!backup) throw err
+    logger.debug?.(`[Huitian-daily] 油价 ${region} 改用备用源(${province}): ${err.message}`)
+    return backup
   },
   /** Epic 免费游戏 */
   async getEpicFree() {

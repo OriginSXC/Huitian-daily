@@ -4,6 +4,7 @@ export const OtherApi = {
   it:       "https://www.ithome.com/rss/",
   anime:    "https://api.bgm.tv/calendar",
   anilist:  "https://graphql.anilist.co",   // bgm 源站宕机时的番剧兜底（独立于 bgm）
+  fuelBackup: "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPTA_WEB_YJ_JH&columns=ALL", // 60s 油价失败时的备用源
 }
 
 export const WeekDay = {
@@ -154,7 +155,7 @@ export const MoyuData = {
 export const MAIN_CHINA_CITIES = [
   "北京","上海","天津","重庆","福建","深圳","甘肃","广东","广西","贵州",
   "海南","河北","河南","湖北","湖南","吉林","江苏","江西","辽宁","浙江",
-  "内蒙古","安徽","宁夏","青海","山东","山西","四川","西藏","黑龙江","新疆","云南",
+  "内蒙古","安徽","宁夏","青海","山东","山西","陕西","四川","西藏","黑龙江","新疆","云南",
 ]
 
 const NUM_CN = {
