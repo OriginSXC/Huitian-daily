@@ -110,23 +110,41 @@ export function coverWidth() {
   return COVER_WIDTHS.find(w => w >= n) ?? COVER_WIDTHS.at(-1)
 }
 
+const localYmd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+
 /**
  * 按天缓存的图片路径；文件名带清晰度倍数，改了倍数就不会命中旧图（1 倍沿用原文件名）
  * @param variant  其它会影响出图的配置（如封面宽度），一并写进文件名
  */
 export function cachePath(feature, dateLike = new Date(), variant = "") {
   const d = dateLike instanceof Date ? dateLike : new Date(dateLike)
-  const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+  const ymd = localYmd(d)
   const scale = renderScale()
   return path.join(RES, "cache", feature, `${ymd}${scale === 1 ? "" : `@${scale}x`}${variant}.png`)
 }
 
-export function clearCache(feature) {
-  const dir = path.join(RES, "cache", feature)
-  if (!fs.existsSync(dir)) return 0
-  let n = 0
-  for (const f of fs.readdirSync(dir)) {
-    try { fs.unlinkSync(path.join(dir, f)); n++ } catch {}
+/**
+ * 删掉今天以前的按天缓存图，当天的还能接着用；队标、热剧周表这些不按天命名的不动
+ * @returns {{ count: number, bytes: number }}
+ */
+export function clearOldImages() {
+  const root = path.join(RES, "cache")
+  const today = localYmd(new Date())
+  let count = 0, bytes = 0
+  if (!fs.existsSync(root)) return { count, bytes }
+  for (const dir of fs.readdirSync(root, { withFileTypes: true })) {
+    if (!dir.isDirectory()) continue
+    for (const f of fs.readdirSync(path.join(root, dir.name))) {
+      const ymd = f.match(/^(\d{4}-\d\d-\d\d).*\.png$/)?.[1]
+      if (!ymd || ymd >= today) continue
+      const file = path.join(root, dir.name, f)
+      try {
+        const { size } = fs.statSync(file)
+        fs.unlinkSync(file)
+        count++
+        bytes += size
+      } catch (e) { logger.warn(`[Huitian-daily] 删除旧图失败 ${f}: ${e.message}`) }
+    }
   }
-  return n
+  return { count, bytes }
 }

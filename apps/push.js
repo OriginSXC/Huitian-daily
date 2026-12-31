@@ -1,6 +1,6 @@
 import { getReportImage, getMoyuImage, getTodayBangumi, getTodayShows } from "../model/dataSource.js"
 import { get as cfg } from "../model/config.js"
-import { clearCache } from "../model/render.js"
+import { clearOldImages } from "../model/render.js"
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)) }
 
@@ -152,10 +152,7 @@ export class HuitianPush extends plugin {
   }
 
   async scheduledClean() {
-    const c = cfg("cleanup")
-    const targets = c.targets || ["bangumi", "epic"]
-    const stats = {}
-    for (const t of targets) stats[t] = clearCache(t)
-    logger.info(`[Huitian-daily] 清缓存: ${JSON.stringify(stats)}`)
+    const { count, bytes } = clearOldImages()
+    logger.info(`[Huitian-daily] 清缓存: 删除旧图 ${count} 张，共 ${(bytes / 1048576).toFixed(1)} MB`)
   }
 }

@@ -86,11 +86,10 @@ variety:
   isAutoPush: true
   groupList: []
 
-# 周日清理缓存
+# 每周清理旧图：删掉今天以前生成的图，当天的保留
 cleanup:
   cron: '0 0 3 * * 0'          # 每周日 03:00
   enable: true
-  targets: ['bangumi', 'epic'] # 仅清这两类缓存（其它保留按天 cache）
 
 # 出图清晰度（日报 / 摸鱼 / 番剧 / 帮助 / 历史 / Epic / 油价 都生效；60s早报是官方海报，不受影响）
 render:

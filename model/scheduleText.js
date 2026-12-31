@@ -5,7 +5,6 @@
 import { get as cfg } from "./config.js"
 
 const WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六", "周日"]
-const CACHE_CN = { bangumi: "番剧", epic: "Epic", history: "历史上的今天", huitian_daily: "日报", moyu: "摸鱼" }
 const pad = n => String(n).padStart(2, "0")
 const isNum = s => /^\d+$/.test(s)
 const isAny = s => s === "*" || s === "?"
@@ -39,7 +38,7 @@ const TASKS = [
   { app: "bangumi", sw: "isAutoPush", title: "今日番剧推送", push: true },
   { app: "drama",   sw: "isAutoPush", title: "热剧更新推送", push: true },
   { app: "variety", sw: "isAutoPush", title: "综艺更新推送", push: true },
-  { app: "cleanup", sw: "enable",     title: "清理缓存" },
+  { app: "cleanup", sw: "enable",     title: "清理旧图，只留当天的" },
 ]
 
 /** @returns {{cmd: string, desc: string}[]} 与帮助页 cmd-row 同结构 */
@@ -54,10 +53,6 @@ export function scheduleItems() {
       if (t.push && !(c.groupList || []).length) notes.push("未设置推送群")
     }
     let desc = t.title
-    if (t.app === "cleanup" && on) {
-      const targets = (c.targets?.length ? c.targets : ["bangumi", "epic"]).map(x => CACHE_CN[x] || x)
-      desc += `：${targets.join("、")}`
-    }
     if (notes.length) desc += `（${notes.join("，")}）`
     return { cmd: on ? cronToText(c.cron) : "—", desc }
   })

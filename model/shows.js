@@ -17,8 +17,9 @@ const DAY = 86400e3
 const FRESH = 3 * 3600e3 // 这段时间内重复查不再联网
 const DAY_MAX = 12 // 每天最多几部，4 列 3 行
 
+// keep：来源不通时，存下的最多顶几天。热剧存的是 7 天，到第 7 天仍有当天的；综艺每周固定，可以更久
 const KINDS = {
-  drama:   { load: loadDrama, collections: ["tv_domestic", "tv_hot"], keep: 2 * DAY, from: "播出时间：TVmaze · 评分：豆瓣" },
+  drama:   { load: loadDrama, collections: ["tv_domestic", "tv_hot"], keep: 6 * DAY, from: "播出时间：TVmaze · 评分：豆瓣" },
   variety: { load: loadVariety, collections: ["show_domestic", "show_hot"], keep: 14 * DAY, from: "播出时间：追剧日历 · 评分：豆瓣" },
 }
 

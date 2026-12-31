@@ -17,14 +17,6 @@ import { MODULES, NEWS_SOURCES, QUOTE_SOURCES, normalizeModules } from "./model/
 
 const pluginRoot = path.dirname(fileURLToPath(import.meta.url))
 
-const CACHE_OPTIONS = [
-  { label: "番剧 (bangumi)", value: "bangumi" },
-  { label: "Epic 免费游戏 (epic)", value: "epic" },
-  { label: "历史上的今天 (history)", value: "history" },
-  { label: "回天日报 (huitian_daily)", value: "huitian_daily" },
-  { label: "摸鱼日历 (moyu)", value: "moyu" },
-]
-
 const RELOAD_TIP = "保存后立即重排定时任务，无需重启；手动改 config.yaml 的 cron/开关则需重启生效"
 
 /* ---------------- schema 小工具 ---------------- */
@@ -166,15 +158,8 @@ const SCHEMAS = [
   groups("variety.groupList", "推送群"),
 
   divider("定期清理缓存"),
-  sw("cleanup.enable", "启用定期清理"),
+  sw("cleanup.enable", "启用定期清理", "删掉今天以前生成的图，当天的保留；关掉后旧图会一直占空间"),
   cron("cleanup.cron", "清理时间", "默认每周日 03:00"),
-  {
-    field: "cleanup.targets",
-    label: "清理范围",
-    bottomHelpMessage: "要清空的图片缓存目录；未勾选的按天缓存保留",
-    component: "Select",
-    componentProps: { mode: "multiple", options: CACHE_OPTIONS, placeholder: "选择要清理的缓存" },
-  },
 
   divider("出图清晰度"),
   num("render.scale", "清晰度倍数", "1~3，可填小数；越大越清晰、文件也越大（日报 1 倍约 350KB，2 倍约 1MB）。下一次出图即生效，当天已缓存的图也会按新倍数重新生成", { min: 1, max: 3, step: 0.5 }),
@@ -280,7 +265,7 @@ function normalize(field, value) {
     return [...new Set(list.map(v => String(v).trim()).filter(Boolean))]
   }
   if (MODULE_FIELDS.has(field)) return normalizeModules(field.split(".")[0], value)
-  if (field === "cleanup.targets" || field === "market.currencies" || field === "quote.sources" || field === "douban.lists" || field === "sports.leagues" || field === "news.sources" || field === "api.six_backup") return Array.isArray(value) ? value.map(String) : []
+  if (field === "market.currencies" || field === "quote.sources" || field === "douban.lists" || field === "sports.leagues" || field === "news.sources" || field === "api.six_backup") return Array.isArray(value) ? value.map(String) : []
   if (NUMBER_FIELDS.has(field)) {
     const n = Number(value)
     return Number.isFinite(n) && value !== "" && value !== null ? n : undefined
