@@ -1,4 +1,4 @@
-import { getReportImage, getMoyuImage, getTodayBangumi } from "../model/dataSource.js"
+import { getReportImage, getMoyuImage, getTodayBangumi, getTodayShows } from "../model/dataSource.js"
 import { get as cfg } from "../model/config.js"
 import { clearCache } from "../model/render.js"
 
@@ -25,6 +25,8 @@ const TASK_DEFS = [
   { app: "report",  sw: "isAutoPush", name: "回天日报-日报推送",     method: "dailyReport" },
   { app: "moyu",    sw: "isAutoPush", name: "回天日报-摸鱼日历推送", method: "dailyMoyu" },
   { app: "bangumi", sw: "isAutoPush", name: "回天日报-今日番剧推送", method: "dailyBangumi" },
+  { app: "drama",   sw: "isAutoPush", name: "回天日报-热剧更新推送", method: "dailyDrama" },
+  { app: "variety", sw: "isAutoPush", name: "回天日报-综艺更新推送", method: "dailyVariety" },
   { app: "cleanup", sw: "enable",     name: "回天日报-定期清缓存",   method: "scheduledClean" },
 ]
 // 挂在 globalThis 上：锅巴是另行 import 本文件的，即便模块实例不同也能拿到 loader 登记的那批对象
@@ -133,6 +135,20 @@ export class HuitianPush extends plugin {
       const img = await getTodayBangumi()
       await broadcast(img, c.groupList || [], "今日番剧")
     } catch (err) { logger.error(`[Huitian-daily] dailyBangumi: ${err.message}`) }
+  }
+
+  dailyDrama() { return this.dailyShow("drama", "热剧更新") }
+  dailyVariety() { return this.dailyShow("variety", "综艺更新") }
+
+  async dailyShow(kind, name) {
+    try {
+      const c = cfg(kind)
+      if (!c.groupList?.length) return
+      if (c.jitter > 0) await sleep(Math.random() * c.jitter * 1000)
+      const img = await getTodayShows(kind)
+      if (img === null) return logger.info(`[Huitian-daily] 今天没有${name}，不推送`)
+      await broadcast(img, c.groupList, name)
+    } catch (err) { logger.error(`[Huitian-daily] ${name}推送: ${err.message}`) }
   }
 
   async scheduledClean() {

@@ -7,6 +7,7 @@ import { columns, getMatches, getTable } from "./leagues.js"
 import { findRegion, getFuelPrice } from "./fuel.js"
 import { getLogo } from "./logos.js"
 import { coverWidth } from "./render.js"
+import { getShowWeek, todayIndex } from "./shows.js"
 import { cstTime, cstToday } from "./time.js"
 import { getWeather, weatherIcon } from "./weather.js"
 
@@ -83,20 +84,23 @@ async function epicHtml() {
 
 /* ---------------- 今日热剧 / 今日综艺 ---------------- */
 
-/** 封面墙：一行 5 个，带名次和评分；items 为 [{ title, rating, cover }] */
-async function posterGrid(items, source) {
+/** 封面墙：一行 5 个，带评分；items 为 [{ title, rating, cover, when? }]，cover 可以是几个候选地址，有 when 时写在剧名下面、不标名次 */
+async function posterGrid(items) {
   if (!items.length) return null
-  const covers = await Promise.all(items.map(x => api.fetchImageDataURI(coverUrls(x.cover))))
+  const covers = await Promise.all(items.map(x => api.fetchImageDataURI([x.cover].flat().flatMap(coverUrls))))
   return `<div class="db-grid${covers.some(Boolean) ? "" : " no-cover"}">${items.map((x, i) => `
-    <div><div class="db-cover">${covers[i] ? `<img src="${covers[i]}" />` : ""}<i>${i + 1}</i>${x.rating > 0 ? `<em>${Number(x.rating).toFixed(1)}</em>` : ""}</div>
-      <b>${escapeHtml(x.title)}</b></div>`).join("")}</div>${source ? note(`来源：${source}`) : ""}`
+    <div><div class="db-cover">${covers[i] ? `<img src="${covers[i]}" />` : ""}${x.when == null ? `<i>${i + 1}</i>` : ""}${x.rating > 0 ? `<em>${Number(x.rating).toFixed(1)}</em>` : ""}</div>
+      <b>${escapeHtml(x.title)}</b>${x.when ? `<span>${escapeHtml(x.when)}</span>` : ""}</div>`).join("")}</div>`
 }
 
 const SHOW_MAX = 10 // 两行
 
-async function hotShowHtml(kind) {
-  const d = await api.getHotShows(kind)
-  return d && posterGrid(d.items.slice(0, SHOW_MAX), d.source)
+/** 今天更新的热剧 / 综艺；今天没有更新时整块不显示 */
+async function todayShowsHtml(kind) {
+  const { week } = await getShowWeek(kind)
+  const items = week[todayIndex()]
+  if (!items.length) throw new ModuleError(`今天没有${kind === "drama" ? "热剧" : "综艺"}更新`, { hidden: true })
+  return posterGrid(items.slice(0, SHOW_MAX).map(x => ({ title: x.name, rating: x.score, cover: x.covers, when: x.when })))
 }
 
 /* ---------------- 赛事 ---------------- */
@@ -291,8 +295,8 @@ export const BLOCKS = {
   weather:  { label: "天气与预报", title: (city = localCity()) => `🌤️ ${city}天气`, html: weatherHtml, slot: "top" },
   air:      { label: "空气质量", title: (city = localCity()) => `😷 ${city}空气质量`, html: airHtml, slot: "top" },
   life:     { label: "生活指数", title: (city = localCity()) => `🧭 ${city}生活指数`, html: lifeHtml, slot: "top" },
-  drama:    { label: "今日热剧", title: () => "📺 今日热剧", html: () => hotShowHtml("drama"), slot: "media" },
-  variety:  { label: "今日综艺", title: () => "🎤 今日综艺", html: () => hotShowHtml("variety"), slot: "media" },
+  drama:    { label: "今日热剧", title: () => "📺 今日热剧更新", html: () => todayShowsHtml("drama"), slot: "media" },
+  variety:  { label: "今日综艺", title: () => "🎤 今日综艺更新", html: () => todayShowsHtml("variety"), slot: "media" },
   douban:   { label: "豆瓣一周口碑榜", title: () => doubanTitle(), html: () => doubanHtml(), icon: "douban", slot: "media" },
   sports:   { label: "赛事赛程", title: () => "🏟️ 赛事赛程", html: sportsHtml },
   history:  { label: "历史上的今天", title: () => "📜 历史上的今天", html: historyHtml },

@@ -58,6 +58,7 @@ body {
 }
 .dot { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
 .weekday { font-size: 22px; font-weight: 700; }
+.day-date { font-size: 15px; color: var(--sub); }
 .badge {
   margin-left: auto;
   border: 2px solid var(--accent);

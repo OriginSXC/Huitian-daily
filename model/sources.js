@@ -148,13 +148,24 @@ export async function quoteFile(type) {
 }
 
 /** 豆瓣榜单（60s 的来源）；collection 如 tv_hot、movie_weekly_best */
-export async function doubanCollection(collection) {
-  const j = await getJson(`https://m.douban.com/rexxar/api/v2/subject_collection/${collection}/items?start=0&count=10&items_only=1&for_mobile=1`, {
+export async function doubanCollection(collection, count = 10) {
+  const j = await getJson(`https://m.douban.com/rexxar/api/v2/subject_collection/${collection}/items?start=0&count=${count}&items_only=1&for_mobile=1`, {
     headers: { "User-Agent": UA, Referer: "https://m.douban.com/" }, timeout: 10_000, fragile: true,
   })
   return (j?.subject_collection_items || []).filter(x => x?.title).map(x => ({
     title: x.title, rating: x.rating?.value, cover: x.pic?.normal || x.cover_url,
   }))
+}
+
+/** 按名字搜豆瓣影视，返回 [{ title, year, rating, cover }] */
+export async function doubanSearch(name) {
+  const j = await getJson(`https://m.douban.com/rexxar/api/v2/search/subjects?q=${encodeURIComponent(name)}&count=5`, {
+    headers: { "User-Agent": UA, Referer: "https://m.douban.com/" }, timeout: 10_000, fragile: true,
+  })
+  return (j?.subjects?.items || []).map(x => x.target).filter(x => x?.title).map(x => {
+    const photo = x.cover_url?.match(/\/public\/(p\d+)\./)?.[1]
+    return { title: x.title, year: Number(x.year), rating: x.rating?.value, cover: photo ? `https://img3.doubanio.com/view/photo/s_ratio_poster/public/${photo}.jpg` : "" }
+  })
 }
 
 /** 各平台自己的热搜接口，返回标题数组；B 站的在 api.getBili */

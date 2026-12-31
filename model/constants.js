@@ -22,12 +22,6 @@ export const HOT_SOURCES = {
   ithome:    { name: "IT之家日榜", v3: "it-rank/day", v2: "it-rank/day" },
 }
 
-/** 今日热剧 / 今日综艺：依次尝试，前一个不通再用下一个。豆瓣热门要能直连豆瓣，后面的走 60s */
-export const HOT_SHOWS = {
-  drama:   [{ source: "豆瓣热门剧集", collection: "tv_hot" }, { source: "百度热播剧榜", v3: "baidu/tv", v2: "baidu/teleplay" }],
-  variety: [{ source: "豆瓣热门综艺", collection: "show_hot" }, { source: "豆瓣一周口碑榜", v3: "douban/show", v2: "douban/weekly/show_chinese" }],
-}
-
 /** 豆瓣一周口碑榜，对应配置 douban.lists；v3 / v2 是 60s 两版接口的路径，collection 是豆瓣自己的榜单名 */
 export const DOUBAN_LISTS = {
   movie:       { name: "电影", v3: "douban/movie", v2: "douban/weekly/movie", collection: "movie_weekly_best" },

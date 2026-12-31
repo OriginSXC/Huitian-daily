@@ -4,7 +4,7 @@
  */
 import Config from "../config/config.js"
 
-const CHANNEL_KEYS = ["report", "moyu", "bangumi"]
+const CHANNEL_KEYS = ["report", "moyu", "bangumi", "drama", "variety"]
 
 /** 读取某模块配置（已经与 default.yaml 深合并） */
 export function get(app) {
@@ -35,7 +35,7 @@ export function unsubscribe(channel, groupId) {
   return true
 }
 
-/** 一次性订阅/退订全部三个频道 */
+/** 一次性订阅/退订全部频道 */
 export function subscribeAll(groupId) {
   const out = {}
   for (const c of CHANNEL_KEYS) out[c] = subscribe(c, groupId)

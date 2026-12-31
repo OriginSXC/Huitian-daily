@@ -13,7 +13,7 @@
       <div class="header">
         <div class="title-row">
           <div class="title">
-            {{if mode === "today"}}Bangumi 每日放送{{else}}Bangumi 周放送{{/if}}
+            {{if title}}{{title}}{{else if mode === "today"}}Bangumi 每日放送{{else}}Bangumi 周放送{{/if}}
           </div>
           <div class="meta">
             <div class="meta-date">{{today}}</div>
@@ -28,6 +28,7 @@
         <div class="day-head">
           <span class="dot" style="background: {{day.color}}"></span>
           <span class="weekday">星期{{day.weekdayCn}}</span>
+          {{if day.date}}<span class="day-date">{{day.date}}</span>{{/if}}
           {{if day.isToday}}
           <span class="badge" style="border-color: {{day.color}}; color: {{day.color}}">
             TODAY / 今天
@@ -47,10 +48,11 @@
             <div class="tile-body">
               <div class="tile-name" title="{{it.name}}">{{it.name}}</div>
               <div class="tile-meta">
-                {{if it.score}}<span>评分 {{it.score}}{{if it.total}}（{{it.total}}）{{/if}}</span>{{/if}}
+                {{if it.score}}<span>评分 {{it.score}}{{if it.total}}（{{it.total}}）{{/if}}</span>{{else if it.unrated}}<span>暂无评分</span>{{/if}}
                 {{if it.doing}}<span>{{it.doing}} 人在看</span>{{/if}}
               </div>
               {{if it.airDate}}<div class="tile-air">放送 {{it.airDate}}</div>{{/if}}
+              {{if it.when}}<div class="tile-air">{{it.when}}</div>{{/if}}
             </div>
           </div>
           {{/each}}
@@ -59,7 +61,7 @@
         {{if dataFail}}
         <div class="empty">获取动漫资讯失败 QAQ（上游 bgm.tv 暂时不可用）</div>
         {{else}}
-        <div class="empty">（今天没有条目）</div>
+        <div class="empty">{{emptyText || "（今天没有条目）"}}</div>
         {{/if}}
         {{/if}}
       </div>

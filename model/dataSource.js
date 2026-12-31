@@ -8,6 +8,7 @@ import { getMoyuCalendar } from "./holiday.js"
 import { getFuelPrice } from "./fuel.js"
 import { calendarHtml } from "./calendar.js"
 import { createLoader } from "./loader.js"
+import { getShowWeek } from "./shows.js"
 import { NEWS_SOURCES, enabledModules, contentTag } from "./modules.js"
 import {
   BLOCKS, coverUrls, doubanHtml, doubanTitle, getHistoryData, leagueMatchesHtml, leagueTableHtml, localCity,
@@ -198,13 +199,43 @@ export async function getDoubanImage() {
   return render("cards", { cards }, { cacheFile: cards.length === results.length ? file : undefined })
 }
 
-/** 今日热剧 / 今日综艺单独出图；kind 为 drama / variety */
-export async function getHotShowImage(kind) {
-  const file = cachePath(kind, new Date(), `_c${coverWidth()}`)
-  if (fs.existsSync(file)) return segment.image(fs.readFileSync(file))
-  const html = await BLOCKS[kind].html()
-  if (!html) throw new Error(`${BLOCKS[kind].label}返回空`)
-  return render("cards", { cards: [{ title: BLOCKS[kind].title(), html }] }, { cacheFile: file })
+/** 从 from 起的 7 天里，星期 idx（周一 = 0）是几月几日 */
+function dateOf(idx, from) {
+  const start = new Date(`${from}T00:00:00Z`)
+  const d = new Date(start.getTime() + ((idx - ((start.getUTCDay() + 6) % 7) + 7) % 7) * 86400e3)
+  return `${d.getUTCMonth() + 1}月${d.getUTCDate()}日`
+}
+
+/** 一周热剧 / 综艺更新表，版式和番剧周表相同；kind 为 drama / variety */
+export async function getWeekShows(kind) {
+  return renderShows(kind, "week")
+}
+
+/** 今天更新的热剧 / 综艺；今天没有更新时返回 null */
+export async function getTodayShows(kind) {
+  return renderShows(kind, "today")
+}
+
+async function renderShows(kind, mode) {
+  const { week, note, from } = await getShowWeek(kind)
+  const todayIdx = jsWeekday(new Date())
+  const idxs = mode === "today" ? [todayIdx] : week.map((_, i) => i)
+  if (idxs.every(i => !week[i].length)) return null
+  const days = await inlineBangumiImages(idxs.map(i => ({
+    ...emptyDay(i, todayIdx),
+    date: kind === "drama" ? dateOf(i, from) : "", // 热剧是从今天起的 7 天，综艺每周固定
+    items: week[i].map(x => ({ name: x.name, image: x.covers.flatMap(coverUrls), score: x.score, unrated: x.unrated, when: x.when })),
+  })))
+  const name = kind === "drama" ? "热剧" : "综艺"
+  return render("bangumi", {
+    mode,
+    title: mode === "today" ? `今日${name}更新` : `一周${name}更新表`,
+    emptyText: "（这天没有更新）",
+    saying: await getHitokotoText(),
+    today: fmtDate(),
+    days,
+    note,
+  })
 }
 
 /** 赛事图；parts 为 matches 赛程 / table 排名。拉不到的一块略过，都拉不到时抛错 */

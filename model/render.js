@@ -23,6 +23,8 @@ export function renderScale() {
   return Math.min(SCALE_MAX, Math.max(SCALE_MIN, n))
 }
 
+let renderNo = 0
+
 function withTimeout(promise, ms, label) {
   let timer
   const guard = new Promise((_, reject) => {
@@ -58,6 +60,7 @@ export async function render(name, data = {}, opts = {}) {
       seg = await withTimeout(
         puppeteer.screenshot(`huitian-daily-${name}`, {
           tplFile,
+          saveId: `${name}-${renderNo++ % 16}`, // 临时网页各用各的，否则同一模板同时出两张图会串
           _base,
           // 模板用 transform 放大 #container；别换成 zoom，Chromium 128 之前量到的仍是原尺寸，会只截到左上角
           _scale: renderScale(),

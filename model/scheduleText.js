@@ -37,6 +37,8 @@ const TASKS = [
   { app: "report",  sw: "isAutoPush", title: "回天日报推送", push: true },
   { app: "moyu",    sw: "isAutoPush", title: "摸鱼日历推送", push: true },
   { app: "bangumi", sw: "isAutoPush", title: "今日番剧推送", push: true },
+  { app: "drama",   sw: "isAutoPush", title: "热剧更新推送", push: true },
+  { app: "variety", sw: "isAutoPush", title: "综艺更新推送", push: true },
   { app: "cleanup", sw: "enable",     title: "清理缓存" },
 ]
 

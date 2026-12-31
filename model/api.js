@@ -1,4 +1,4 @@
-import { DOUBAN_LISTS, HOT_SHOWS, HOT_SOURCES, OtherApi } from "./constants.js"
+import { DOUBAN_LISTS, HOT_SOURCES, OtherApi } from "./constants.js"
 import { get as cfg } from "./config.js"
 import { ModuleError } from "./errors.js"
 import { fetchImageDataURI, getJson, getText, UA } from "./http.js"
@@ -180,18 +180,6 @@ export const api = {
     // B 站官方接口带「热」「新」角标，优先用；其它平台两边内容一样，先走 60s
     const items = (await firstOf(name, source === "bili" ? [own, six] : [six, own])) || []
     return items.length ? { source, title: name, items: items.slice(0, HOT_MAX) } : null
-  },
-  /**
-   * 今日热剧 / 今日综艺
-   * @param kind  drama / variety
-   * @returns {{source: string, items: {title, rating, cover}[]}|null}
-   */
-  async getHotShows(kind) {
-    return firstOf(kind === "drama" ? "今日热剧" : "今日综艺", HOT_SHOWS[kind].map(({ source, collection, v3, v2 }) => [source, async () => {
-      const list = collection ? await doubanCollection(collection) : await sixGet(v3, v2)
-      const items = (Array.isArray(list) ? list : []).filter(x => x?.title)
-      return items.length ? { source, items } : null
-    }]))
   },
   /** 豆瓣一周口碑榜，已按名次排好；list 见 DOUBAN_LISTS */
   async getDoubanWeekly(list) {

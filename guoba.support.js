@@ -153,6 +153,18 @@ const SCHEMAS = [
   num("bangumi.jitter", "随机延迟(秒)", "到点后再随机等待 0~N 秒，0 关闭", { max: 3600 }),
   groups("bangumi.groupList", "推送群"),
 
+  divider("热剧更新推送（今天更新的剧，没有就不推）"),
+  sw("drama.isAutoPush", "定时推送"),
+  cron("drama.cron", "推送时间", "默认每天 18:00"),
+  num("drama.jitter", "随机延迟(秒)", "到点后再随机等待 0~N 秒，0 关闭", { max: 3600 }),
+  groups("drama.groupList", "推送群"),
+
+  divider("综艺更新推送（今天更新的综艺，没有就不推）"),
+  sw("variety.isAutoPush", "定时推送"),
+  cron("variety.cron", "推送时间", "默认每天 18:05"),
+  num("variety.jitter", "随机延迟(秒)", "到点后再随机等待 0~N 秒，0 关闭", { max: 3600 }),
+  groups("variety.groupList", "推送群"),
+
   divider("定期清理缓存"),
   sw("cleanup.enable", "启用定期清理"),
   cron("cleanup.cron", "清理时间", "默认每周日 03:00"),
@@ -364,7 +376,7 @@ export function planUpdate(data = {}) {
   }
 
   // 开着定时推送却把 cron 清空，会导致任务静默失效，直接拦下
-  for (const app of ["report", "moyu", "bangumi", "cleanup"]) {
+  for (const app of ["report", "moyu", "bangumi", "drama", "variety", "cleanup"]) {
     const swKey = app === "cleanup" ? "enable" : "isAutoPush"
     const next = _.cloneDeep(merged)
     for (const [k, v] of entries) _.set(next, k, v)
