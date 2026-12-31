@@ -193,7 +193,7 @@ const SCHEMAS = [
   cron("cleanup.cron", "清理时间", "默认每周日 03:00"),
 
   group("接口和 Key"),
-  divider("可选的 Key"),
+  divider("可选的 Key，不填也能正常使用"),
   {
     field: "api.tmdb_key",
     label: "TMDB Key",
