@@ -8,7 +8,6 @@
 import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
-import * as cheerio from "cheerio"
 import { OtherApi } from "./constants.js"
 import { getJson, getText } from "./http.js"
 import { juheGet, juheKey } from "./juhe.js"
@@ -89,8 +88,9 @@ async function fromSix(region) {
   return assertValid(d, "60s")
 }
 
-function parseSite(html, region) {
-  const $ = cheerio.load(html)
+async function parseSite(html, region) {
+  const { load } = await import("cheerio") // 用到才载入：没装依赖时只影响这个来源
+  const $ = load(html)
   const items = []
   $("#youjia dl").each((_, dl) => {
     const dds = $(dl).find("dd")
@@ -122,7 +122,7 @@ async function fromSite(target) {
   const hit = siteCache.get(target.path)
   if (hit && Date.now() - hit.at < CACHE_TTL) return hit.data
   const html = await guard("汽油价格网", SITE_DOWN_TTL, () => getText(`${OtherApi.fuelSite}/${target.path}.shtml`, { timeout: SITE_TIMEOUT }))
-  const data = assertValid(parseSite(html, target.region), "汽油价格网")
+  const data = assertValid(await parseSite(html, target.region), "汽油价格网")
   siteCache.set(target.path, { at: Date.now(), data })
   return data
 }
