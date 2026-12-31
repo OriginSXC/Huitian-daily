@@ -148,19 +148,19 @@ const SCHEMAS = [
   },
 
   divider("今日番剧推送"),
-  sw("bangumi.isAutoPush", "定时推送"),
+  sw("bangumi.isAutoPush", "定时推送", "总开关，关掉后所有群都不推；开着时只推给下面的群"),
   cron("bangumi.cron", "推送时间", "默认每天 00:05"),
   num("bangumi.jitter", "随机延迟(秒)", "到点后再随机等待 0~N 秒，0 关闭", { max: 3600 }),
   groups("bangumi.groupList", "推送群"),
 
   divider("热剧更新推送（今天更新的剧，没有就不推）"),
-  sw("drama.isAutoPush", "定时推送"),
+  sw("drama.isAutoPush", "定时推送", "总开关，关掉后所有群都不推；开着时只推给下面的群"),
   cron("drama.cron", "推送时间", "默认每天 18:00"),
   num("drama.jitter", "随机延迟(秒)", "到点后再随机等待 0~N 秒，0 关闭", { max: 3600 }),
   groups("drama.groupList", "推送群"),
 
   divider("综艺更新推送（今天更新的综艺，没有就不推）"),
-  sw("variety.isAutoPush", "定时推送"),
+  sw("variety.isAutoPush", "定时推送", "总开关，关掉后所有群都不推；开着时只推给下面的群"),
   cron("variety.cron", "推送时间", "默认每天 18:05"),
   num("variety.jitter", "随机延迟(秒)", "到点后再随机等待 0~N 秒，0 关闭", { max: 3600 }),
   groups("variety.groupList", "推送群"),

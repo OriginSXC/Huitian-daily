@@ -74,16 +74,16 @@ bangumi:
   isAutoPush: true
   groupList: []
 
-# 热剧 / 综艺更新推送：推今天更新的剧和综艺，当天没有更新就不推；默认关闭
+# 热剧 / 综艺更新推送：推今天更新的剧和综艺，当天没有更新就不推
 drama:
   cron: '0 0 18 * * ?'         # 每天 18:00
   jitter: 50
-  isAutoPush: false
+  isAutoPush: true
   groupList: []
 variety:
   cron: '0 5 18 * * ?'         # 每天 18:05
   jitter: 50
-  isAutoPush: false
+  isAutoPush: true
   groupList: []
 
 # 周日清理缓存
