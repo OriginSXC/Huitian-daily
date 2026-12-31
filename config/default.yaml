@@ -28,9 +28,16 @@ moyu:
   groupList: []
   # 摸鱼日历里显示哪些模块（出图顺序固定）。可选：
   #   tip 摸鱼提醒 / calendar 万年历 / drama 今日热剧 / variety 今日综艺 / douban 豆瓣一周口碑榜 / sports 赛事赛程 / history 历史上的今天 / epic Epic免费游戏 / gold 今日金价 / rate 今日汇率
-  #   weather 天气与预报 / air 空气质量 / life 生活指数 / oil 今日油价（按下方 local.city 的城市显示，默认不开）
+  #   weather 天气与预报 / air 空气质量 / life 生活指数 / oil 今日油价（默认不开）
   #   timeline 摸鱼时间轴 / salary 发工资倒计时 / festival 节日倒计时 / quote 今日一言
   modules: ['tip', 'calendar', 'history', 'timeline', 'salary', 'festival', 'quote']
+  # 摸鱼日历单独的模块设置，写法和下面日报的一样；没写的项跟日报相同
+  content: {}
+  #  quote: ['hitokoto']        # 今日一言内容，见 quote.sources
+  #  douban: ['movie']          # 豆瓣榜单，见 douban.lists
+  #  leagues: ['nba', 'cba']    # 赛事，见 sports.leagues
+  #  city: '上海'               # 天气、空气、生活指数、油价的城市
+  #  currencies: ['USD']        # 汇率币种
 
 # 日报「热搜」模块的来源；选的来源不可用时自动退回 B 站
 # bili B站 / weibo 微博 / zhihu 知乎 / baidu 百度 / douyin 抖音 / toutiao 头条 / tieba 贴吧 / quark 夸克 / ithome IT之家日榜
@@ -73,6 +80,7 @@ bangumi:
   jitter: 50
   isAutoPush: true
   groupList: []
+  min_watching: 50             # 番组计划上「在看」达到这么多人的才列出，日番、国漫一样；开播两周内的新番不受限制，填 0 全部列出
 
 # 热剧 / 综艺更新推送：推今天更新的剧和综艺，当天没有更新就不推
 drama:
@@ -82,6 +90,15 @@ drama:
   groupList: []
 variety:
   cron: '0 5 18 * * ?'         # 每天 18:05
+  jitter: 50
+  isAutoPush: true
+  groupList: []
+  # 综艺更新表显示哪些地区：CN 国内 / KR 韩国 / JP 日本 / US 美国 / GB 英国；海外的没填 api.tmdb_key 时只有原名，日本的基本查不到
+  regions: ['CN']
+
+# 本周电影推送，每周一次：本周上映、下周上映、正在热映
+movie:
+  cron: '0 0 12 * * 5'         # 每周五 12:00
   jitter: 50
   isAutoPush: true
   groupList: []
@@ -105,6 +122,8 @@ api:
   juhe_oil_key: ''                  # 「国内油价」的 key；比默认兜底的东方财富多 98# 汽油
   juhe_weather_key: ''              # 「天气预报」的 key
   juhe_football_key: ''             # 「足球联赛」的 key；苏超只有它能查到
+  # TMDB（themoviedb.org），可选，免费申请；填了之后综艺更新表更全，写明第几集，海外综艺有中文名。留空不用
+  tmdb_key: ''                      # API Key 或 API 读取令牌都行
   timeout_ms: 15000
   image_timeout_ms: 8000            # 渲染前预抓外链图转 data URI 的单张超时，超时则丢弃该图
 

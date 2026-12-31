@@ -1,6 +1,6 @@
+import { replyImage } from "../model/lastImage.js"
 import { LEAGUES } from "../model/constants.js"
 import { getLeagueImage } from "../model/dataSource.js"
-import { ModuleError } from "../model/errors.js"
 import { findLeague } from "../model/leagues.js"
 
 // 英文名不分大小写：NBA → [Nn][Bb][Aa]
@@ -17,19 +17,10 @@ export class HuitianLeague extends plugin {
     })
   }
 
-  async league(e) {
+  league(e) {
     const [, name, , what = ""] = e.msg.match(new RegExp(this.rule[0].reg))
     const parts = /赛程|比赛/.test(what) ? ["matches"] : what ? ["table"] : ["matches", "table"]
-    try {
-      await e.reply(await getLeagueImage(findLeague(name), parts))
-    } catch (err) {
-      if (err instanceof ModuleError) {
-        await e.reply(err.message)
-        return true
-      }
-      logger.error(`[Huitian-daily] league: ${err.stack || err.message}`)
-      await e.reply(`获取${name}数据失败 QAQ`)
-    }
-    return true
+    const league = findLeague(name)
+    return replyImage(e, { key: `赛事 ${league} ${parts}`, keep: 24, make: () => getLeagueImage(league, parts), fail: `获取${name}数据失败 QAQ` })
   }
 }

@@ -1,5 +1,6 @@
 import { DOUBAN_LISTS, HOT_SOURCES, OtherApi } from "./constants.js"
 import { get as cfg } from "./config.js"
+import { readSaved, save } from "./store.js"
 import { ModuleError } from "./errors.js"
 import { fetchImageDataURI, getJson, getText, UA } from "./http.js"
 import { sixGet } from "./six.js"
@@ -8,7 +9,7 @@ import { VERSION } from "./version.js"
 
 // bgm.tv 要求非浏览器客户端用「应用名/版本 (项目主页)」标识 UA，并会封禁浏览器/请求库默认 UA。
 // https://github.com/bangumi/api 见 README 的 User-Agent 约定。
-const BGM_UA = `OriginSXC/Huitian-daily/${VERSION} (https://github.com/OriginSXC/Huitian-daily)`
+export const BGM_UA = `OriginSXC/Huitian-daily/${VERSION} (https://github.com/OriginSXC/Huitian-daily)`
 
 const NEWS_MAX = 11
 const HOT_MAX = 10
@@ -145,11 +146,11 @@ export const api = {
     return news.items.length ? { ...news, items: news.items.slice(0, NEWS_MAX) } : null
   },
   /**
-   * 「今日一言」模块：从 quote.sources 里随机挑一种（都认不出时按一言）
+   * 「今日一言」模块：从 sources 里随机挑一种（都认不出时按一言）
    * @returns {{title: string, text: string}|null}
    */
-  async getQuote() {
-    const list = (cfg("quote").sources || []).filter(k => k === "hitokoto" || QUOTES[k])
+  async getQuote(sources) {
+    const list = (sources || []).filter(k => k === "hitokoto" || QUOTES[k])
     const type = list[Math.floor(Math.random() * list.length)]
     const { title, path, pick } = QUOTES[type] || {}
     if (!title) return this.getHitokotoQuote()
@@ -271,17 +272,23 @@ export const api = {
   },
 
   /**
-   * 番剧日程（带兜底）：bgm 官方 → AniList → null。
+   * 番剧日程（带兜底）：bgm 官方 → 一周内存下的 → AniList → null。
    * @returns { schedule: 7元素数组|null, source: "bgm"|"anilist"|null }
    */
   async getAnimeSchedule() {
     try {
       const v = await this.getAnime()
-      if (Array.isArray(v) && v.length) return { schedule: v, source: "bgm" }
-      logger.warn("[Huitian-daily] bgm 番剧返回空，转 AniList 兜底")
+      if (Array.isArray(v) && v.length) {
+        await save("bgm-calendar", { at: Date.now(), schedule: v })
+        return { schedule: v, source: "bgm" }
+      }
+      logger.warn("[Huitian-daily] bgm 番剧返回空")
     } catch (e) {
-      logger.warn(`[Huitian-daily] bgm 番剧失败(${e.message})，转 AniList 兜底`)
+      logger.warn(`[Huitian-daily] bgm 番剧失败(${e.message})`)
     }
+    // 周表一季才大变一次，一周内存下的比 AniList 好：有中文名和在看人数
+    const saved = await readSaved("bgm-calendar")
+    if (saved && Date.now() - saved.at < 7 * 86400e3) return { schedule: saved.schedule, source: "bgm" }
     try {
       const v = await this.getAnimeAniList()
       if (Array.isArray(v) && v.some(d => d.items.length)) return { schedule: v, source: "anilist" }

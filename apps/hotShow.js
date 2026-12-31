@@ -1,3 +1,4 @@
+import { replyImage } from "../model/lastImage.js"
 import { getTodayShows, getWeekShows } from "../model/dataSource.js"
 
 export class HuitianHotShow extends plugin {
@@ -16,16 +17,11 @@ export class HuitianHotShow extends plugin {
 
   week(e) { return this.send(e, "一周", getWeekShows) }
 
-  async send(e, when, getImage) {
+  send(e, when, getImage) {
     const [kind, name] = e.msg.includes("热剧") ? ["drama", "热剧"] : ["variety", "综艺"]
-    try {
-      const img = await getImage(kind)
-      if (img === false) throw new Error("渲染失败")
-      await e.reply(img ?? `今天没有${name}更新，发「本周${name}」看一周更新表`)
-    } catch (err) {
-      logger.error(`[Huitian-daily] ${when}${name}: ${err.stack || err.message}`)
-      await e.reply(`获取${when}${name}失败 QAQ`)
-    }
-    return true
+    return replyImage(e, {
+      key: `${when}${name}`, keep: when === "今日" ? 6 : 3 * 24, make: () => getImage(kind),
+      fail: `获取${when}${name}失败 QAQ`, empty: `没查到今天更新的${name}，发「本周${name}」看一周更新表`,
+    })
   }
 }

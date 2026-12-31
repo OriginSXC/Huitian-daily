@@ -22,6 +22,9 @@ export const HOT_SOURCES = {
   ithome:    { name: "IT之家日榜", v3: "it-rank/day", v2: "it-rank/day" },
 }
 
+/** 综艺更新表显示哪些地区，对应配置 variety.regions；键名是 TMDB 和 TVmaze 的国家代码 */
+export const VARIETY_REGIONS = { CN: "国内", KR: "韩国", JP: "日本", US: "美国", GB: "英国" }
+
 /** 豆瓣一周口碑榜，对应配置 douban.lists；v3 / v2 是 60s 两版接口的路径，collection 是豆瓣自己的榜单名 */
 export const DOUBAN_LISTS = {
   movie:       { name: "电影", v3: "douban/movie", v2: "douban/weekly/movie", collection: "movie_weekly_best" },

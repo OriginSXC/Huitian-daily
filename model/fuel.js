@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url"
 import { OtherApi } from "./constants.js"
 import { getJson, getText } from "./http.js"
 import { juheGet, juheKey } from "./juhe.js"
+import { readSaved, save } from "./store.js"
 import { sixBase, sixGet } from "./six.js"
 
 const REGIONS_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "../resources/oil/regions.json")
@@ -187,7 +188,32 @@ async function fromBackup(region) {
 
 /* ---------------- 对外 ---------------- */
 
+const KEEP = 14 * 24 * 3600e3 // 来源都不通时，存下的最多用几天；油价十个工作日调一次
+
+let writing = Promise.resolve() // 一次查好几个省时排队写，免得互相覆盖
+function remember(region, data) {
+  writing = writing.then(async () => {
+    const saved = (await readSaved("fuel")) || {}
+    const recent = Object.entries(saved).filter(([k, v]) => k !== region && Date.now() - v.at < KEEP).slice(-40)
+    await save("fuel", Object.fromEntries([...recent, [region, { at: Date.now(), data }]]))
+  }).catch(() => {})
+}
+
+/** 某地区的油价；查到就存一份，都查不到时用存下的并注明 */
 export async function getFuelPrice(region) {
+  try {
+    const data = await lookup(region)
+    remember(region, data)
+    return data
+  } catch (e) {
+    const old = (await readSaved("fuel"))?.[region]
+    if (!old || Date.now() - old.at > KEEP) throw e
+    logger.warn(`[Huitian-daily] ${region}油价: ${e.message}，用上次的`)
+    return { ...old.data, trend: null, updated: `${old.data.updated}（现在连不上，这是上次查到的）` }
+  }
+}
+
+async function lookup(region) {
   const six = fromSix(region)
   const settled = six.then(() => true, () => false)
   let timer

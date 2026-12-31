@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <base href="{{_base}}" />
-    <title>Bangumi 番剧日程</title>
+    <title>番剧</title>
     <link rel="stylesheet" href="main.css" />
     <link rel="stylesheet" href="../common/created-by.css" />
     <style>#container { transform: scale({{_scale}}); transform-origin: 0 0; }</style>
@@ -13,7 +13,7 @@
       <div class="header">
         <div class="title-row">
           <div class="title">
-            {{if title}}{{title}}{{else if mode === "today"}}Bangumi 每日放送{{else}}Bangumi 周放送{{/if}}
+            {{if title}}{{title}}{{else if mode === "today"}}今日番剧{{else}}一周番剧{{/if}}
           </div>
           <div class="meta">
             <div class="meta-date">{{today}}</div>
@@ -27,7 +27,7 @@
       <div class="day-card {{if day.isToday}}today{{/if}}" style="border-color: {{day.color}}">
         <div class="day-head">
           <span class="dot" style="background: {{day.color}}"></span>
-          <span class="weekday">星期{{day.weekdayCn}}</span>
+          <span class="weekday">{{if day.label}}{{day.label}}{{else}}星期{{day.weekdayCn}}{{/if}}</span>
           {{if day.date}}<span class="day-date">{{day.date}}</span>{{/if}}
           {{if day.isToday}}
           <span class="badge" style="border-color: {{day.color}}; color: {{day.color}}">
@@ -49,6 +49,9 @@
               <div class="tile-name" title="{{it.name}}">{{it.name}}</div>
               <div class="tile-meta">
                 {{if it.score}}<span>评分 {{it.score}}{{if it.total}}（{{it.total}}）{{/if}}</span>{{else if it.unrated}}<span>暂无评分</span>{{/if}}
+                {{if it.genre}}<span>{{it.genre}}</span>{{/if}}
+                {{if it.wish}}<span class="tile-platform">{{it.wish}}</span>{{/if}}
+                {{if it.platforms}}<span class="tile-platform">{{it.platforms}}</span>{{/if}}
                 {{if it.doing}}<span>{{it.doing}} 人在看</span>{{/if}}
               </div>
               {{if it.airDate}}<div class="tile-air">放送 {{it.airDate}}</div>{{/if}}

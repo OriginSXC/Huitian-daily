@@ -1,3 +1,4 @@
+import { replyImage } from "../model/lastImage.js"
 import { getDoubanImage } from "../model/dataSource.js"
 
 export class HuitianDouban extends plugin {
@@ -9,13 +10,7 @@ export class HuitianDouban extends plugin {
     })
   }
 
-  async douban(e) {
-    try {
-      await e.reply(await getDoubanImage())
-    } catch (err) {
-      logger.error(`[Huitian-daily] douban: ${err.stack || err.message}`)
-      await e.reply("获取豆瓣榜失败 QAQ")
-    }
-    return true
+  douban(e) {
+    return replyImage(e, { key: "豆瓣榜", keep: 8 * 24, make: getDoubanImage, fail: "获取豆瓣榜失败 QAQ" })
   }
 }

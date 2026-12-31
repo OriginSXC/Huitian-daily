@@ -38,6 +38,7 @@ const TASKS = [
   { app: "bangumi", sw: "isAutoPush", title: "今日番剧推送", push: true },
   { app: "drama",   sw: "isAutoPush", title: "热剧更新推送", push: true },
   { app: "variety", sw: "isAutoPush", title: "综艺更新推送", push: true },
+  { app: "movie",   sw: "isAutoPush", title: "本周电影推送", push: true },
   { app: "cleanup", sw: "enable",     title: "清理旧图，只留当天的" },
 ]
 

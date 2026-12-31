@@ -1,3 +1,4 @@
+import { replyImage } from "../model/lastImage.js"
 import { getOilImage } from "../model/dataSource.js"
 
 export class HuitianOil extends plugin {
@@ -9,16 +10,9 @@ export class HuitianOil extends plugin {
     })
   }
 
-  async oil(e) {
-    const m = e.msg?.match(/^#?(.*)今日油价$/)
-    const region = m?.[1]?.trim() || undefined
-    try {
-      const img = await getOilImage(region)
-      await e.reply(img)
-    } catch (err) {
-      logger.error(`[Huitian-daily] oil: ${err.stack || err.message}`)
-      await e.reply("获取油价信息失败 QAQ")
-    }
-    return true
+  oil(e) {
+    const region = e.msg?.match(/^#?(.*)今日油价$/)?.[1]?.trim() || undefined
+    // 油价十个工作日左右才调一次
+    return replyImage(e, { key: `油价 ${region || ""}`, keep: 7 * 24, make: () => getOilImage(region), fail: "获取油价信息失败 QAQ" })
   }
 }

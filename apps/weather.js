@@ -1,5 +1,6 @@
+import { replyImage } from "../model/lastImage.js"
 import { getWeatherImage } from "../model/dataSource.js"
-import { ModuleError } from "../model/errors.js"
+import { localCity } from "../model/blocks.js"
 
 export class HuitianWeather extends plugin {
   constructor() {
@@ -11,19 +12,10 @@ export class HuitianWeather extends plugin {
     })
   }
 
-  async weather(e) {
-    const city = e.msg.replace(/^#\s*/, "").replace(/天气(预报)?$/, "").trim()
-    try {
-      // 「#天气」「#今日天气」用配置里的城市
-      await e.reply(await getWeatherImage(/^(今天|今日)?$/.test(city) ? undefined : city.replace(/(今天|今日)$/, "")))
-    } catch (err) {
-      if (err instanceof ModuleError) {
-        await e.reply(err.message)
-        return true
-      }
-      logger.error(`[Huitian-daily] weather: ${err.stack || err.message}`)
-      await e.reply("获取天气失败 QAQ")
-    }
-    return true
+  weather(e) {
+    const word = e.msg.replace(/^#\s*/, "").replace(/天气(预报)?$/, "").trim()
+    // 「#天气」「#今日天气」用配置里的城市
+    const city = /^(今天|今日)?$/.test(word) ? localCity() : word.replace(/(今天|今日)$/, "")
+    return replyImage(e, { key: `天气 ${city}`, keep: 6, make: () => getWeatherImage(city), fail: "获取天气失败 QAQ" })
   }
 }

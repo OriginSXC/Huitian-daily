@@ -135,9 +135,10 @@ export function clearOldImages() {
   for (const dir of fs.readdirSync(root, { withFileTypes: true })) {
     if (!dir.isDirectory()) continue
     for (const f of fs.readdirSync(path.join(root, dir.name))) {
-      const ymd = f.match(/^(\d{4}-\d\d-\d\d).*\.png$/)?.[1]
-      if (!ymd || ymd >= today) continue
       const file = path.join(root, dir.name, f)
+      // last 里是各指令的上一张图，放一周以上的才删
+      const old = dir.name === "last" ? Date.now() - (fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? Infinity) > 8 * 86400e3 : f.match(/^(\d{4}-\d\d-\d\d).*\.png$/)?.[1] < today
+      if (!old) continue
       try {
         const { size } = fs.statSync(file)
         fs.unlinkSync(file)

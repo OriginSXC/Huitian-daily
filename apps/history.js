@@ -1,3 +1,5 @@
+import { replyImage } from "../model/lastImage.js"
+import { cstToday } from "../model/time.js"
 import { getHistoryImage } from "../model/dataSource.js"
 
 export class HuitianHistory extends plugin {
@@ -9,13 +11,8 @@ export class HuitianHistory extends plugin {
     })
   }
 
-  async history(e) {
-    try {
-      await e.reply(await getHistoryImage())
-    } catch (err) {
-      logger.error(`[Huitian-daily] history: ${err.stack || err.message}`)
-      await e.reply("历史上的今天获取失败 QAQ")
-    }
-    return true
+  history(e) {
+    // 只有当天的有用，出过的图当天本来就有缓存
+    return replyImage(e, { key: `历史 ${cstToday()}`, keep: 24, make: getHistoryImage, fail: "历史上的今天获取失败 QAQ" })
   }
 }

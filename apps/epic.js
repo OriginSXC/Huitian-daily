@@ -1,3 +1,4 @@
+import { replyImage } from "../model/lastImage.js"
 import { getEpicImage } from "../model/dataSource.js"
 
 export class HuitianEpic extends plugin {
@@ -9,13 +10,7 @@ export class HuitianEpic extends plugin {
     })
   }
 
-  async epic(e) {
-    try {
-      await e.reply(await getEpicImage())
-    } catch (err) {
-      logger.error(`[Huitian-daily] epic: ${err.stack || err.message}`)
-      await e.reply("Epic 免费游戏获取失败 QAQ")
-    }
-    return true
+  epic(e) {
+    return replyImage(e, { key: "Epic", keep: 3 * 24, make: getEpicImage, fail: "Epic 免费游戏获取失败 QAQ" })
   }
 }

@@ -8,10 +8,13 @@ import { getMoyuCalendar } from "./holiday.js"
 import { getFuelPrice } from "./fuel.js"
 import { calendarHtml } from "./calendar.js"
 import { createLoader } from "./loader.js"
+import { selectAnime } from "./anime.js"
 import { getShowWeek } from "./shows.js"
+import { getWeekMovies } from "./movies.js"
+import { cstToday } from "./time.js"
 import { NEWS_SOURCES, enabledModules, contentTag } from "./modules.js"
 import {
-  BLOCKS, coverUrls, doubanHtml, doubanTitle, getHistoryData, leagueMatchesHtml, leagueTableHtml, localCity,
+  BLOCKS, coverUrls, doubanHtml, doubanTitle, getHistoryData, leagueMatchesHtml, leagueTableHtml, localCity, settingsFor,
 } from "./blocks.js"
 import {
   WeekDay, MoyuData, getZodiac, numToCn,
@@ -54,10 +57,10 @@ async function inlineTupleImages(list, idx) {
 }
 
 /** 并发拉取已开启的共用模块（见 blocks.js），返回 [{ title, html, error, slot }]；html 为 null 时 error 是占位文案 */
-async function loadBlocks(mods, load) {
+async function loadBlocks(mods, load, settings) {
   const list = await Promise.all(Object.entries(BLOCKS).filter(([k]) => mods.has(k)).map(async ([, b]) => {
-    const { value, reason, hidden } = await load(b.label, b.html)
-    return { ...b, title: b.title(), html: value, error: reason || "获取失败 QAQ", hidden }
+    const { value, reason, hidden } = await load(b.label, () => b.html(settings), undefined, settings)
+    return { ...b, title: b.title(settings), html: value, error: reason || "获取失败 QAQ", hidden }
   }))
   return list.filter(b => !b.hidden)
 }
@@ -76,7 +79,7 @@ async function loadNews(load) {
 }
 
 /** 「今日一言」模块：选的内容拿不到时用一言，再不行用内置的一句 */
-const loadQuote = load => load("今日一言", () => api.getQuote(), () => api.getHitokotoQuote()).then(r => r.value || FAIL_QUOTE)
+const loadQuote = (load, sources) => load("今日一言", () => api.getQuote(sources), () => api.getHitokotoQuote(), sources).then(r => r.value || FAIL_QUOTE)
 
 /* ---------------- 单功能图 ---------------- */
 
@@ -138,7 +141,8 @@ const MOYU_BUDGET = 20_000
 export async function getMoyuImage() {
   const now = new Date()
   const mods = enabledModules("moyu")
-  const file = cachePath("moyu", now, contentTag(mods))
+  const settings = settingsFor("moyu")
+  const file = cachePath("moyu", now, contentTag(mods, settings))
   if (fs.existsSync(file)) return segment.image(fs.readFileSync(file))
 
   // 这里没拉到就少一块照常出图，不值得让人久等：最多重试一次，单块最多等 MOYU_BUDGET
@@ -149,8 +153,8 @@ export async function getMoyuImage() {
   const [topGifUrl, fishImgUrl, blocks, quote] = await Promise.all([
     api.fetchImageDataURI(MoyuData.topGifUrl),
     mods.has("tip") ? api.fetchImageDataURI(MoyuData.randomFishImg()) : "",
-    loadBlocks(mods, loader.load),
-    mods.has("quote") ? loadQuote(loader.load) : null,
+    loadBlocks(mods, loader.load, settings),
+    mods.has("quote") ? loadQuote(loader.load, settings.quote) : null,
   ])
   const ready = blocks.filter(b => b.html)
   const ctx = {
@@ -223,8 +227,8 @@ async function renderShows(kind, mode) {
   if (idxs.every(i => !week[i].length)) return null
   const days = await inlineBangumiImages(idxs.map(i => ({
     ...emptyDay(i, todayIdx),
-    date: kind === "drama" ? dateOf(i, from) : "", // 热剧是从今天起的 7 天，综艺每周固定
-    items: week[i].map(x => ({ name: x.name, image: x.covers.flatMap(coverUrls), score: x.score, unrated: x.unrated, when: x.when })),
+    date: kind === "drama" || from === cstToday() ? dateOf(i, from) : "", // 旧的综艺周表只看周几，不写日期
+    items: week[i].map(x => ({ name: x.name, image: x.covers.flatMap(coverUrls), score: x.score, unrated: x.unrated, platforms: x.platforms?.join(" / "), when: x.when })),
   })))
   const name = kind === "drama" ? "热剧" : "综艺"
   return render("bangumi", {
@@ -235,6 +239,29 @@ async function renderShows(kind, mode) {
     today: fmtDate(),
     days,
     note,
+  })
+}
+
+/** 本周电影：本周上映、下周上映、正在热映，版式同番剧周表 */
+export async function getWeekMovieImage() {
+  const { now, next, hot, monday, source, stale } = await getWeekMovies()
+  const md = ymd => `${Number(ymd.slice(5, 7))}月${Number(ymd.slice(8))}日`
+  const span = n => [n, n + 6].map(i => md(new Date(new Date(`${monday}T00:00:00Z`).getTime() + i * 86400e3).toISOString().slice(0, 10))).join(" ~ ")
+  const today = cstToday()
+  const shape = list => list.map(x => ({
+    name: x.title, image: [x.cover].flatMap(coverUrls), genre: x.genre, wish: x.date >= monday && x.wish >= 100 ? `${x.wish >= 1e4 ? `${(x.wish / 1e4).toFixed(1)}万` : x.wish}人想看` : "",
+    score: x.rating > 0 ? Number(x.rating).toFixed(1) : null, unrated: !!x.id && x.date <= today, // 猫眼的没有编号，也不知道有没有评分
+    when: x.date ? `${md(x.date)} 周${WeekDay.nameCn((new Date(`${x.date}T00:00:00Z`).getUTCDay() + 6) % 7)}` : "",
+  }))
+  const cards = [
+    { label: "本周上映", date: span(0), color: WeekDay.color(5), isToday: false, items: shape(now) },
+    { label: "下周上映", date: span(7), color: WeekDay.color(1), isToday: false, items: shape(next) },
+    { label: "正在热映", date: "", color: WeekDay.color(0), isToday: false, items: shape(hot) },
+  ].filter(c => c.items.length)
+  if (!cards.length) throw new Error("这两周没有电影")
+  return render("bangumi", {
+    mode: "week", title: "本周电影", emptyText: "", saying: await getHitokotoText(), today: fmtDate(),
+    days: await inlineBangumiImages(cards), note: [`数据：${source}`, stale].filter(Boolean).join(" · "),
   })
 }
 
@@ -254,8 +281,8 @@ export async function getLeagueImage(league, parts) {
 /** 城市天气：天气与预报、空气质量、生活指数合成一张图；查不到的项目略过，一项都没有时抛错 */
 export async function getWeatherImage(city = localCity()) {
   const results = await Promise.all(["weather", "air", "life"].map(async k => {
-    const r = await safe(BLOCKS[k].html(city))
-    return { ...r, title: BLOCKS[k].title(city), html: r.v }
+    const r = await safe(BLOCKS[k].html({ city }))
+    return { ...r, title: BLOCKS[k].title({ city }), html: r.v }
   }))
   const cards = results.filter(r => r.html)
   if (!cards.length) throw results[0].e || new Error("天气接口返回空")
@@ -349,23 +376,26 @@ function chooseAnimeImage(it) {
   return [...new Set([big, small])].filter(Boolean)
 }
 
-function shapeAnimeItem(it) {
+/** @param platformOf  取平台文字的函数，见 selectAnime */
+function shapeAnimeItem(it, platformOf) {
   return {
-    name: it.name_cn || it.name || "",
+    name: (it.name_cn || it.name || "").replaceAll("&amp;", "&"), // 番组计划给的是转义过的
     image: chooseAnimeImage(it),
     score: it.rating?.score ? Number(it.rating.score).toFixed(1) : null,
     total: it.rating?.total ?? null,
     doing: it.collection?.doing ?? null,
-    airDate: it.air_date || "",
+    airDate: it.when ? "" : it.air_date || "",
+    when: it.when || "",
+    platforms: platformOf(it),
   }
 }
 
-function shapeWeekday(day, idx, todayIdx) {
+function shapeWeekday(items, idx, todayIdx, platformOf) {
   return {
     weekdayCn: WeekDay.nameCn(idx),
     color: WeekDay.color(idx),
     isToday: idx === todayIdx,
-    items: (day.items || []).map(shapeAnimeItem),
+    items: items.map(it => shapeAnimeItem(it, platformOf)),
   }
 }
 
@@ -384,20 +414,20 @@ function emptyDay(idx, todayIdx) {
   return { weekdayCn: WeekDay.nameCn(idx), color: WeekDay.color(idx), isToday: idx === todayIdx, items: [] }
 }
 
-/** 兜底数据来源提示：走 AniList 时在卡片上标注，bgm 官方则不提示 */
+/** 图上注明的来源；走 AniList 时另外说明 */
 function sourceNote(source) {
-  return source === "anilist" ? "数据来自 AniList 兜底（bgm.tv 暂不可用，日番为日文原名、无在看人数）" : ""
+  if (source === "anilist") return "数据来自 AniList 兜底（bgm.tv 暂不可用，日番为日文原名、无在看人数）"
+  return source === "bgm" ? "资料：番组计划 · 国漫排期：TVmaze · 平台：bangumi-data" : ""
 }
 
 export async function getTodayBangumi() {
   const todayIdx = jsWeekday(new Date())
   const { schedule, source } = await api.getAnimeSchedule()
-  const day = schedule?.[todayIdx]
-  const dataFail = !day
-  const saying = await getHitokotoText()
+  const dataFail = !schedule?.[todayIdx]
+  const [saying, picked] = await Promise.all([getHitokotoText(), dataFail ? null : selectAnime(schedule, source)])
   const days = dataFail
     ? [emptyDay(todayIdx, todayIdx)]
-    : await inlineBangumiImages([shapeWeekday(day, todayIdx, todayIdx)])
+    : await inlineBangumiImages([shapeWeekday(picked.week[todayIdx], todayIdx, todayIdx, picked.platformOf)])
   return render("bangumi", {
     mode: "today",
     saying,
@@ -412,10 +442,10 @@ export async function getWeekBangumi() {
   const todayIdx = jsWeekday(new Date())
   const { schedule, source } = await api.getAnimeSchedule()
   const dataFail = !schedule
-  // schedule 是按周一→周日返回 7 条；保持源顺序
+  const picked = dataFail ? null : await selectAnime(schedule, source)
   const days = dataFail
     ? Array.from({ length: 7 }, (_, i) => emptyDay(i, todayIdx))
-    : await inlineBangumiImages(schedule.map((d, i) => shapeWeekday(d, i, todayIdx)))
+    : await inlineBangumiImages(picked.week.map((items, i) => shapeWeekday(items, i, todayIdx, picked.platformOf)))
   const saying = await getHitokotoText()
   return render("bangumi", {
     mode: "week",
@@ -432,7 +462,8 @@ export async function getWeekBangumi() {
 export async function getReportImage({ useCache = true, status } = {}) {
   const now = new Date()
   const mods = enabledModules("report")
-  const file = cachePath("huitian_daily", now, `_c${coverWidth()}${contentTag(mods)}`)
+  const settings = settingsFor("report")
+  const file = cachePath("huitian_daily", now, `_c${coverWidth()}${contentTag(mods, settings)}`)
 
   // 命中当天完整缓存（只有全部模块成功才会写盘）直接返回，省去重复拉取
   if (useCache && fs.existsSync(file)) {
@@ -499,7 +530,7 @@ export async function getReportImage({ useCache = true, status } = {}) {
   // 各模块并发拉取，单模块失败/拉空自动重试（兜底核心）；没开的模块不拉
   const load = async (key, label, fn, fallback) => (mods.has(key) ? (await loader.load(label, fn, fallback)).value : null)
   const [quote, hot, sixShaped, news, animeShaped, blocks] = await Promise.all([
-    mods.has("quote") ? loadQuote(loader.load) : null,
+    mods.has("quote") ? loadQuote(loader.load, settings.quote) : null,
     load("hot", "热搜", () => api.getHot(), () => api.getHot("bili")), // 选的来源不可用时退回 B 站
     load("six", "60秒读世界", async () => {
       const { news } = await api.get60s()
@@ -507,13 +538,13 @@ export async function getReportImage({ useCache = true, status } = {}) {
     }),
     mods.has("news") ? loadNews(loader.load) : [],
     load("anime", "动漫资讯", async () => {
-      const { schedule } = await api.getAnimeSchedule()  // bgm 官方 → AniList 兜底
+      const { schedule, source } = await api.getAnimeSchedule()  // bgm 官方 → AniList 兜底
       if (!Array.isArray(schedule)) return null
-      const day = schedule[jsWeekday(now)]
-      if (!day?.items?.length) return null
-      return day.items.slice(0, 8).map(d => [d.name_cn || d.name, chooseAnimeImage(d)])
+      const items = (await selectAnime(schedule, source)).week[jsWeekday(now)]
+      if (!items?.length) return null
+      return items.slice(0, 8).map(d => [d.name_cn || d.name, chooseAnimeImage(d)])
     }),
-    loadBlocks(mods, loader.load),
+    loadBlocks(mods, loader.load, settings),
   ])
 
   // 检测缺失模块，供推送层决定是否整体重生成

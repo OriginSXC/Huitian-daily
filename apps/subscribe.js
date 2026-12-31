@@ -2,7 +2,7 @@ import {
   get as cfg, subscribe, unsubscribe, statusOf, CHANNEL_KEYS,
 } from "../model/config.js"
 
-const CN = { report: "回天日报", moyu: "摸鱼日历", bangumi: "今日番剧", drama: "热剧更新", variety: "综艺更新" }
+const CN = { report: "回天日报", moyu: "摸鱼日历", bangumi: "今日番剧", drama: "热剧更新", variety: "综艺更新", movie: "本周电影" }
 /** 主人用总开关（isAutoPush）关掉的，群订阅了也不会推 */
 const isOn = c => cfg(c).isAutoPush !== false
 
@@ -24,6 +24,7 @@ function parseChannel(msg) {
     else if (r === "番剧" || r === "今日番剧") channel = "bangumi"
     else if (/^(今日)?热剧(更新)?$/.test(r)) channel = "drama"
     else if (/^(今日)?综艺(更新)?$/.test(r)) channel = "variety"
+    else if (/^(本周|每周)?电影$/.test(r)) channel = "movie"
     else channel = r
   }
   return { action, channel }
@@ -53,7 +54,7 @@ export class HuitianSubscribe extends plugin {
     const isAll = channel === "all"
     const channels = isAll ? CHANNEL_KEYS : [channel]
     if (!isAll && !CHANNEL_KEYS.includes(channel)) {
-      return e.reply(`未知频道：${channel}\n支持：日报 / 摸鱼 / 番剧 / 热剧 / 综艺；不填 = 全部`)
+      return e.reply(`未知频道：${channel}\n支持：日报 / 摸鱼 / 番剧 / 热剧 / 综艺 / 电影；不填 = 全部`)
     }
 
     if (action === "状态") {

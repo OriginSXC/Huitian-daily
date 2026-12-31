@@ -3,6 +3,7 @@ import { get as cfg } from "./config.js"
 import { calendarHtml } from "./calendar.js"
 import { CURRENCIES, DOUBAN_LISTS, LEAGUES, HistoryEventType } from "./constants.js"
 import { ModuleError } from "./errors.js"
+import { blockSettings } from "./modules.js"
 import { columns, getMatches, getTable } from "./leagues.js"
 import { findRegion, getFuelPrice } from "./fuel.js"
 import { getLogo } from "./logos.js"
@@ -84,13 +85,13 @@ async function epicHtml() {
 
 /* ---------------- 今日热剧 / 今日综艺 ---------------- */
 
-/** 封面墙：一行 5 个，带评分；items 为 [{ title, rating, cover, when? }]，cover 可以是几个候选地址，有 when 时写在剧名下面、不标名次 */
+/** 封面墙：一行 5 个，带评分；items 为 [{ title, rating, cover, when?, platforms? }]，cover 可以是几个候选地址，有 when 时写在剧名下面、不标名次 */
 async function posterGrid(items) {
   if (!items.length) return null
   const covers = await Promise.all(items.map(x => api.fetchImageDataURI([x.cover].flat().flatMap(coverUrls))))
   return `<div class="db-grid${covers.some(Boolean) ? "" : " no-cover"}">${items.map((x, i) => `
     <div><div class="db-cover">${covers[i] ? `<img src="${covers[i]}" />` : ""}${x.when == null ? `<i>${i + 1}</i>` : ""}${x.rating > 0 ? `<em>${Number(x.rating).toFixed(1)}</em>` : ""}</div>
-      <b>${escapeHtml(x.title)}</b>${x.when ? `<span>${escapeHtml(x.when)}</span>` : ""}</div>`).join("")}</div>`
+      <b>${escapeHtml(x.title)}</b>${x.when ? `<span>${escapeHtml(x.when)}</span>` : ""}${x.platforms ? `<span class="db-platform">${escapeHtml(x.platforms)}</span>` : ""}</div>`).join("")}</div>`
 }
 
 const SHOW_MAX = 10 // 两行
@@ -100,7 +101,7 @@ async function todayShowsHtml(kind) {
   const { week } = await getShowWeek(kind)
   const items = week[todayIndex()]
   if (!items.length) throw new ModuleError(`今天没有${kind === "drama" ? "热剧" : "综艺"}更新`, { hidden: true })
-  return posterGrid(items.slice(0, SHOW_MAX).map(x => ({ title: x.name, rating: x.score, cover: x.covers, when: x.when })))
+  return posterGrid(items.slice(0, SHOW_MAX).map(x => ({ title: x.name, rating: x.score, cover: x.covers, when: x.when, platforms: x.platforms?.join(" / ") })))
 }
 
 /* ---------------- 赛事 ---------------- */
@@ -159,8 +160,8 @@ const SPORTS_MAX = 12
 const SPORTS_EACH = 5
 
 /** 日报 / 摸鱼日历里的模块：所选赛事今明两天（到后天早上）的比赛，每个赛事最多 SPORTS_EACH 场 */
-async function sportsHtml() {
-  const keys = Object.keys(LEAGUES).filter(k => (cfg("sports").leagues || []).includes(k))
+async function sportsHtml({ leagues }) {
+  const keys = Object.keys(LEAGUES).filter(k => (leagues || []).includes(k))
   if (!keys.length) throw new ModuleError("没有选择赛事")
   const results = await Promise.allSettled(keys.map(async k => (await getMatches(k)).map(m => ({ ...m, league: LEAGUES[k].name }))))
   if (results.every(r => r.status === "rejected")) throw results[0].reason
@@ -181,17 +182,17 @@ async function sportsHtml() {
 const DOUBAN_TOP = 5
 
 /** 今天轮到的榜单：榜单一周才更新一次，选了多个就每天换一个，免得天天一样 */
-function doubanToday() {
-  const list = Object.keys(DOUBAN_LISTS).filter(k => (cfg("douban").lists || []).includes(k))
+function doubanToday(lists) {
+  const list = Object.keys(DOUBAN_LISTS).filter(k => (lists || []).includes(k))
   const day = Math.floor((Date.now() + 8 * 3600e3) / 86400e3) // 北京时间的第几天
   return list.length ? list[day % list.length] : "movie"
 }
 
-export async function doubanHtml(list = doubanToday()) {
+export async function doubanHtml(list) {
   return posterGrid((await api.getDoubanWeekly(list)).slice(0, DOUBAN_TOP))
 }
 
-export const doubanTitle = (list = doubanToday()) => `豆瓣一周口碑 · ${DOUBAN_LISTS[list].name}`
+export const doubanTitle = list => `豆瓣一周口碑 · ${DOUBAN_LISTS[list].name}`
 
 /* ---------------- 天气 / 空气质量 / 生活指数 ---------------- */
 
@@ -202,7 +203,7 @@ function dayName(date, i) {
   return `周${"日一二三四五六"[new Date(`${date}T00:00:00`).getDay()]}`
 }
 
-async function weatherHtml(city = localCity()) {
+async function weatherHtml({ city }) {
   const d = await getWeather(city)
   if (!d) return null
   const { now } = d
@@ -218,7 +219,7 @@ async function weatherHtml(city = localCity()) {
 // 国标 AQI 六级配色
 const AQI_COLORS = ["#22a06b", "#c79a00", "#e8811a", "#e0574f", "#8f3f97", "#7e0023"]
 
-async function airHtml(city = localCity()) {
+async function airHtml({ city }) {
   const d = await getWeather(city)
   if (!d) return null
   const { air } = d
@@ -232,7 +233,7 @@ async function airHtml(city = localCity()) {
 // 从二十来项里挑日常用得上的
 const LIFE_KEYS = ["clothes", "umbrella", "cold", "sports", "carwash", "drying", "ultraviolet", "tourism"]
 
-async function lifeHtml(city = localCity()) {
+async function lifeHtml({ city }) {
   const d = await getWeather(city)
   if (!d) return null
   const list = LIFE_KEYS.map(k => d.indices.find(x => x.key === k)).filter(Boolean)
@@ -261,8 +262,8 @@ async function goldHtml() {
     note(`单位：元/克${intl ? `；国际金价 ${intl.price} 美元/盎司` : ""}`)
 }
 
-async function rateHtml() {
-  const wanted = (cfg("market").currencies || []).map(c => String(c).trim().toUpperCase())
+async function rateHtml({ currencies }) {
+  const wanted = (currencies || []).map(c => String(c).trim().toUpperCase())
   if (!wanted.length) throw new ModuleError("没有选择币种")
   const rates = await api.getExchangeRates()
   if (!rates) return null
@@ -273,10 +274,17 @@ async function rateHtml() {
 }
 
 /** 天气、空气质量、生活指数、油价用的城市 */
-export const localCity = () => String(cfg("local").city || "").trim() || "上海"
+const DEFAULT_CITY = "上海"
+const cityOf = city => String(city || "").trim() || DEFAULT_CITY
+/** 「#天气」不写城市时用的，和日报一样 */
+export const localCity = () => cityOf(cfg("local").city)
+/** 某张图的模块设置；城市留空时按默认 */
+export const settingsFor = app => {
+  const s = blockSettings(app)
+  return { ...s, city: cityOf(s.city) }
+}
 
-async function oilHtml() {
-  const city = localCity()
+async function oilHtml({ city }) {
   if (!findRegion(city)) throw new ModuleError(`没有「${city}」的油价，要填省、市或县名`)
   const d = await getFuelPrice(city)
   const items = d.items.filter(it => Number(it.price) > 0)
@@ -286,22 +294,22 @@ async function oilHtml() {
 }
 
 /**
- * 模块名 → { label, title(), html() }，顺序就是出图顺序。label 用于面板和日志，title 是图上的标题；
+ * 模块名 → { label, title(s), html(s) }，s 是这张图的模块设置，顺序就是出图顺序。label 用于面板和日志，title 是图上的标题；
  * icon 是 resources/common/icon/ 里的网站图标，没有对应网站的用 emoji 写在 title 里；
  * slot 是在日报里的位置：top 在新番前面，media 紧跟新番，market 的几个并成一排，不写就排在资讯后面。
  */
 export const BLOCKS = {
   calendar: { label: "万年历", title: () => "📆 万年历", html: () => calendarHtml(), slot: "top" },
-  weather:  { label: "天气与预报", title: (city = localCity()) => `🌤️ ${city}天气`, html: weatherHtml, slot: "top" },
-  air:      { label: "空气质量", title: (city = localCity()) => `😷 ${city}空气质量`, html: airHtml, slot: "top" },
-  life:     { label: "生活指数", title: (city = localCity()) => `🧭 ${city}生活指数`, html: lifeHtml, slot: "top" },
+  weather:  { label: "天气与预报", title: ({ city }) => `🌤️ ${city}天气`, html: weatherHtml, slot: "top" },
+  air:      { label: "空气质量", title: ({ city }) => `😷 ${city}空气质量`, html: airHtml, slot: "top" },
+  life:     { label: "生活指数", title: ({ city }) => `🧭 ${city}生活指数`, html: lifeHtml, slot: "top" },
   drama:    { label: "今日热剧", title: () => "📺 今日热剧更新", html: () => todayShowsHtml("drama"), slot: "media" },
   variety:  { label: "今日综艺", title: () => "🎤 今日综艺更新", html: () => todayShowsHtml("variety"), slot: "media" },
-  douban:   { label: "豆瓣一周口碑榜", title: () => doubanTitle(), html: () => doubanHtml(), icon: "douban", slot: "media" },
+  douban:   { label: "豆瓣一周口碑榜", title: s => doubanTitle(doubanToday(s.douban)), html: s => doubanHtml(doubanToday(s.douban)), icon: "douban", slot: "media" },
   sports:   { label: "赛事赛程", title: () => "🏟️ 赛事赛程", html: sportsHtml },
   history:  { label: "历史上的今天", title: () => "📜 历史上的今天", html: historyHtml },
   epic:     { label: "Epic 免费游戏", title: () => "Epic 免费游戏", html: epicHtml, icon: "epic" },
   gold:     { label: "今日金价", title: () => "🪙 今日金价", html: goldHtml, slot: "market" },
   rate:     { label: "今日汇率", title: () => "💱 今日汇率", html: rateHtml, slot: "market" },
-  oil:      { label: "今日油价", title: () => `⛽ ${localCity()}油价`, html: oilHtml, slot: "market" },
+  oil:      { label: "今日油价", title: ({ city }) => `⛽ ${city}油价`, html: oilHtml, slot: "market" },
 }

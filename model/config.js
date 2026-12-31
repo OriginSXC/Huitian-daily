@@ -4,7 +4,7 @@
  */
 import Config from "../config/config.js"
 
-const CHANNEL_KEYS = ["report", "moyu", "bangumi", "drama", "variety"]
+const CHANNEL_KEYS = ["report", "moyu", "bangumi", "drama", "variety", "movie"]
 
 /** 读取某模块配置（已经与 default.yaml 深合并） */
 export function get(app) {

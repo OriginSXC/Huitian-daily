@@ -52,17 +52,30 @@ export function enabledModules(app) {
 }
 
 /** 写进缓存文件名的标记：模块组合和内容来源变了就不命中旧图，当天就能看到新的 */
-export function contentTag(mods) {
-  const market = Config.get("market")
+/** 摸鱼日历单独的模块设置（moyu.content 的键）→ 日报用的那一份。没单独设过的跟日报一样 */
+export const SHARED_SETTINGS = { quote: "quote.sources", douban: "douban.lists", leagues: "sports.leagues", city: "local.city", currencies: "market.currencies" }
+
+/** 某张图的模块设置：{ quote, douban, leagues, city, currencies }；app 为 report / moyu */
+export function blockSettings(app = "report") {
+  const own = app === "moyu" ? Config.get("moyu").content || {} : {}
+  return Object.fromEntries(Object.entries(SHARED_SETTINGS).map(([k, path]) => {
+    const [section, field] = path.split(".")
+    const v = own[k]
+    return [k, v == null || v === "" || (Array.isArray(v) && !v.length) ? Config.get(section)[field] : v]
+  }))
+}
+
+export function contentTag(mods, s = blockSettings()) {
   const parts = [
     [...mods],
     mods.has("news") && Config.get("news"),
     mods.has("hot") && Config.get("hot"),
-    mods.has("quote") && Config.get("quote"),
-    ["weather", "air", "life", "oil"].some(k => mods.has(k)) && Config.get("local"),
-    mods.has("rate") && market.currencies,
-    mods.has("douban") && Config.get("douban"),
-    mods.has("sports") && Config.get("sports"),
+    mods.has("quote") && s.quote,
+    ["weather", "air", "life", "oil"].some(k => mods.has(k)) && s.city,
+    mods.has("rate") && s.currencies,
+    mods.has("douban") && s.douban,
+    mods.has("sports") && s.leagues,
+    mods.has("variety") && Config.get("variety").regions,
     ["drama", "variety", "douban", "epic"].some(k => mods.has(k)) && Config.get("render").cover_width,
   ]
   return `_${createHash("md5").update(JSON.stringify(parts)).digest("hex").slice(0, 8)}`

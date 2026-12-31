@@ -12,8 +12,8 @@ const FAIL_TTL = 30e3 // 要小于 report.push_retry_delay_ms，否则推送重�
 const memo = new Map() // key → { value, until }，value 为 null 表示刚失败过
 
 // 日期和会影响内容的配置都进 key：跨天、改配置后不会拿到旧结果
-const memoKey = label => JSON.stringify([
-  new Date().toDateString(), label, cfg("api").six_base, cfg("news"), cfg("hot"), cfg("quote"), cfg("market"), cfg("local"), cfg("douban"), cfg("sports"), cfg("render").cover_width,
+const memoKey = (label, settings) => JSON.stringify([
+  new Date().toDateString(), label, settings, cfg("api").six_base, cfg("news"), cfg("hot"), cfg("render").cover_width,
 ])
 
 function remember(key, value, ttl) {
@@ -56,11 +56,12 @@ export function createLoader({ retry = 0, delay = 0, budget = 0 } = {}) {
   /**
    * @param fn        返回可用值；null 或抛错视为失败
    * @param fallback  fn 重试后仍失败时的备用内容；用了备用内容的图不缓存
+   * @param settings  会影响内容的模块设置；日报和摸鱼日历设得一样才共用结果
    * @returns {{ value: any, reason?: string, hidden?: boolean }}
    *   value 为 null 即没拉到；reason 是重试也没用的原因（配置有误等）；hidden 表示应整块不显示
    */
-  async function load(label, fn, fallback) {
-    const key = memoKey(label)
+  async function load(label, fn, fallback, settings) {
+    const key = memoKey(label, settings)
     const hit = memo.get(key)
     let r = hit && hit.until > Date.now() ? { value: hit.value } : null
     if (!r) {

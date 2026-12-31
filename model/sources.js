@@ -1,5 +1,6 @@
 import { cstToday, cstTime } from "./time.js"
 import { ModuleError } from "./errors.js"
+import { relay } from "./relay.js"
 import { getBuffer, getJson, getText, UA } from "./http.js"
 
 /** 各模块的第二来源：60s 全部实例都不可用时，直接读官方或上游接口 */
@@ -8,22 +9,19 @@ import { getBuffer, getJson, getText, UA } from "./http.js"
  * 依次尝试多个来源，返回第一个有内容的结果
  * @param sources  [[来源名, async fn], ...]；返回 null / 空数组视为没有内容
  */
-export async function firstOf(name, sources) {
-  let err
-  for (const [i, [label, fn]] of sources.entries()) {
+export function firstOf(name, sources) {
+  return relay(sources.map(([label, fn], i) => async () => {
     const next = sources[i + 1]?.[0]
+    const tail = next ? `，改用${next}` : ""
     try {
       const v = await fn()
-      if (v != null && !(Array.isArray(v) && !v.length)) return v
-      logger.warn(`[Huitian-daily] ${name}: ${label}返回空${next ? `，改用${next}` : ""}`)
+      if (v == null || (Array.isArray(v) && !v.length)) logger.warn(`[Huitian-daily] ${name}: ${label}返回空${tail}`)
+      return v
     } catch (e) {
-      if (e instanceof ModuleError && !e.hidden) throw e // 查的东西不存在，换来源也一样
-      err = e
-      logger.warn(`[Huitian-daily] ${name}: ${label}不可用(${e.message})${next ? `，改用${next}` : ""}`)
+      if (!(e instanceof ModuleError) || e.hidden) logger.warn(`[Huitian-daily] ${name}: ${label}不可用(${e.message})${tail}`)
+      throw e
     }
-  }
-  if (err) throw err
-  return null
+  }))
 }
 
 /** 60 秒读世界：60s 项目每天存到 GitHub 的静态数据 */
@@ -147,25 +145,91 @@ export async function quoteFile(type) {
   return { text: type === "fabing" ? x.replaceAll("[name]", "主人") : x }
 }
 
+/** 豆瓣标的在线观看平台，按图标文件名认；咪咕多是跟播，放最后。豆瓣不收录芒果 TV，缺的由百度百科补 */
+const VENDORS = { tencent: "腾讯视频", iqiyi: "爱奇艺", youku: "优酷", bilibili: "B站", migu_video: "咪咕视频" }
+const vendorNames = icons => Object.keys(VENDORS).filter(k => (icons || []).some(u => u?.split("/").pop().startsWith(`${k}.`))).map(k => VENDORS[k])
+
 /** 豆瓣榜单（60s 的来源）；collection 如 tv_hot、movie_weekly_best */
 export async function doubanCollection(collection, count = 10) {
   const j = await getJson(`https://m.douban.com/rexxar/api/v2/subject_collection/${collection}/items?start=0&count=${count}&items_only=1&for_mobile=1`, {
     headers: { "User-Agent": UA, Referer: "https://m.douban.com/" }, timeout: 10_000, fragile: true,
   })
   return (j?.subject_collection_items || []).filter(x => x?.title).map(x => ({
-    title: x.title, rating: x.rating?.value, cover: x.pic?.normal || x.cover_url,
+    title: x.title, rating: x.rating?.value || 0, cover: x.pic?.normal || x.cover_url, platforms: vendorNames(x.vendor_icons),
   }))
 }
 
-/** 按名字搜豆瓣影视，返回 [{ title, year, rating, cover }] */
+const M_DOUBAN = { headers: { "User-Agent": UA, Referer: "https://m.douban.com/" }, timeout: 10_000, fragile: true }
+const posterOf = url => {
+  const photo = url?.match(/\/public\/(p\d+)\./)?.[1]
+  return photo ? `https://img3.doubanio.com/view/photo/s_ratio_poster/public/${photo}.jpg` : ""
+}
+let searchLimited = 0 // 搜得太多会要求登录（403），到这个时间之前不再搜
+
+/** 按名字搜豆瓣影视，返回 [{ id, title, year, cover }]；被限制搜索、没法确定有没有时抛错 */
 export async function doubanSearch(name) {
-  const j = await getJson(`https://m.douban.com/rexxar/api/v2/search/subjects?q=${encodeURIComponent(name)}&count=5`, {
-    headers: { "User-Agent": UA, Referer: "https://m.douban.com/" }, timeout: 10_000, fragile: true,
+  const q = encodeURIComponent(name)
+  if (searchLimited < Date.now()) {
+    try {
+      const j = await getJson(`https://m.douban.com/rexxar/api/v2/search/subjects?q=${q}&count=5`, M_DOUBAN)
+      return (j?.subjects?.items || []).map(x => x.target).filter(x => x?.title)
+        .map(x => ({ id: x.id, title: x.title, year: Number(x.year), cover: posterOf(x.cover_url) }))
+    } catch (e) {
+      if (e.status === 403) searchLimited = Date.now() + 3600e3
+    }
+  }
+  const list = await getJson(`https://movie.douban.com/j/subject_suggest?q=${q}`, {
+    headers: { "User-Agent": UA, Referer: "https://movie.douban.com/" }, timeout: 8000, fragile: true,
   })
-  return (j?.subjects?.items || []).map(x => x.target).filter(x => x?.title).map(x => {
-    const photo = x.cover_url?.match(/\/public\/(p\d+)\./)?.[1]
-    return { title: x.title, year: Number(x.year), rating: x.rating?.value, cover: photo ? `https://img3.doubanio.com/view/photo/s_ratio_poster/public/${photo}.jpg` : "" }
-  })
+  if (!list?.length) throw new Error("豆瓣限制了搜索") // 限制时这个接口只给空列表，不报错
+  return list.filter(x => x?.title).map(x => ({ id: x.id, title: x.title, year: Number(x.year), cover: posterOf(x.img) }))
+}
+
+/** 豆瓣某部剧 / 综艺的评分和在线观看平台 */
+export async function doubanDetail(id) {
+  const j = await getJson(`https://m.douban.com/rexxar/api/v2/tv/${id}`, M_DOUBAN)
+  return { rating: j?.rating?.value || 0, platforms: vendorNames(j?.vendors?.map(v => v.icon)) }
+}
+
+/** 豆瓣的电影榜单，collection 为 movie_showing 正在上映 / movie_soon 即将上映；date 形如 12.31 */
+export async function doubanMovies(collection) {
+  const j = await getJson(`https://m.douban.com/rexxar/api/v2/subject_collection/${collection}/items?start=0&count=50&items_only=1&for_mobile=1`, M_DOUBAN)
+  return (j?.subject_collection_items || []).filter(x => x?.title).map(x => ({
+    id: x.id, title: x.title, date: x.release_date, rating: x.rating?.value || 0, cover: x.cover?.url || "",
+    genre: (x.info || "").split(" / ")[1]?.split(" ").slice(0, 3).join(" / ") || "",
+  }))
+}
+
+/**
+ * 猫眼手机版的正在上映和即将上映；date 是完整日期，wish 是想看人数，shows 是今天的放映场次
+ * （场次只是北京一地的，用来比较热度）
+ */
+export async function maoyanMovies() {
+  // token 留空就行，但不带会返回空
+  const get = path => getJson(`https://m.maoyan.com/ajax/${path}&token=`, { headers: { "User-Agent": UA, Referer: "https://m.maoyan.com/" }, timeout: 8000 })
+  const [on, soon] = await Promise.all([get("movieOnInfoList?ci=1"), get("comingList?ci=1&limit=20").catch(() => null)])
+  const first = [...(on?.movieList || []), ...(soon?.coming || [])]
+  const have = new Set(first.map(x => x.id))
+  // 列表只带前十来部的内容，其余的给了编号，每次能查 12 部
+  const rest = [...new Set([...(on?.movieIds || []).slice(0, 48), ...(soon?.movieIds || []).slice(0, 48)])].filter(id => !have.has(id))
+  const pages = Array.from({ length: Math.ceil(rest.length / 12) }, (_, i) => rest.slice(i * 12, i * 12 + 12))
+  const more = await Promise.all(pages.map(ids => get(`moreComingList?ci=1&limit=12&movieIds=${ids.join(",")}`).then(d => d?.coming || [], () => [])))
+  return [...first, ...more.flat()].filter(x => x?.nm && /^\d{4}-\d\d-\d\d$/.test(x.rt)).map(x => ({
+    title: x.nm, date: x.rt, wish: x.wish || 0, shows: Number(x.showInfo?.match(/放映(\d+)场/)?.[1]) || 0,
+    rating: 0, genre: "", cover: (x.img || "").replace(/\?.*$/, "") && `${x.img.replace(/\?.*$/, "")}?imageMogr2/thumbnail/400x/quality/80`,
+  }))
+}
+
+const PLATFORM_RE = /腾讯视频|爱奇艺|优酷|芒果\s?TV|哔哩哔哩|bilibili|搜狐视频|咪咕视频|ai荔枝/gi
+
+/** 百度百科词条卡片里的播放平台；没写网络平台时用首播电视台。查不到返回空数组 */
+export async function baikePlatforms(name) {
+  const q = new URLSearchParams({ scope: 103, format: "json", appid: 379020, bk_length: 60, bk_key: name })
+  const get = () => getJson(`https://baike.baidu.com/api/openapi/BaikeLemmaCardApi?${q}`, { headers: { "User-Agent": UA }, timeout: 8000 })
+  const j = await get().catch(get) // 偶尔连不上，再试一次
+  const field = re => (j?.card || []).filter(c => re.test(c.name)).flatMap(c => c.value || []).join("、").replace(/<[^>]*>/g, "")
+  const web = (field(/网络播放|播放平台|播出平台/).match(PLATFORM_RE) || []).map(x => (/哔哩|bilibili/i.test(x) ? "B站" : x.replace(/\s/g, "").replace(/tv$/i, "TV")))
+  return web.length ? [...new Set(web)] : field(/首播电视台|播出频道/).split(/[、,，/]/).map(x => x.trim()).filter(x => x && x.length <= 10)
 }
 
 /** 各平台自己的热搜接口，返回标题数组；B 站的在 api.getBili */

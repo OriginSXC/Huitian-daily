@@ -1,6 +1,7 @@
 import { get as cfg } from "./config.js"
 import { ModuleError } from "./errors.js"
 import { getJson } from "./http.js"
+import { relay } from "./relay.js"
 
 /**
  * 60s 接口：主实例 api.six_base，不通时依次试 api.six_backup。
@@ -39,14 +40,6 @@ async function getFrom(base, v3Path, v2Path, opts) {
 /** @param backup  false 时只用主实例（如油价，所有实例都抓同一个网站，换实例没用） */
 export async function sixGet(v3Path, v2Path, { backup = true } = {}) {
   const list = backup ? instances() : [sixBase()]
-  let err
-  for (const base of list) {
-    try {
-      return await getFrom(base, v3Path, v2Path, list.length > 1 ? { timeout: Math.min(cfg("api").timeout_ms ?? 15_000, BACKUP_TIMEOUT) } : {})
-    } catch (e) {
-      if (e instanceof ModuleError && !e.hidden) throw e // 查的东西不存在，换实例也一样
-      err = e
-    }
-  }
-  throw err
+  const opts = list.length > 1 ? { timeout: Math.min(cfg("api").timeout_ms ?? 15_000, BACKUP_TIMEOUT) } : {}
+  return relay(list.map(base => () => getFrom(base, v3Path, v2Path, opts)), 4_000)
 }
