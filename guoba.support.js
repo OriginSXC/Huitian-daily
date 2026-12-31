@@ -12,6 +12,8 @@ import _ from "lodash"
 import schedule from "node-schedule"
 import Config from "./config/config.js"
 import { reloadSchedule } from "./apps/push.js"
+import { CURRENCIES, DOUBAN_LISTS, LEAGUES, HOT_SOURCES } from "./model/constants.js"
+import { MODULES, NEWS_SOURCES, QUOTE_SOURCES, normalizeModules } from "./model/modules.js"
 
 const pluginRoot = path.dirname(fileURLToPath(import.meta.url))
 
@@ -56,6 +58,16 @@ const groups = (field, label) => ({
   },
 })
 
+const modules = (app, label) => ({
+  field: `${app}.modules`, label, component: "Select",
+  bottomHelpMessage: "图里显示哪些模块，至少选一个；出图顺序固定。下一次出图即生效，当天已缓存的图也会按新选择重新生成",
+  componentProps: {
+    mode: "multiple",
+    options: MODULES[app].map(([value, text]) => ({ label: text, value })),
+    placeholder: "选择要显示的模块",
+  },
+})
+
 /* ---------------- 配置项 ---------------- */
 
 const SCHEMAS = [
@@ -64,7 +76,7 @@ const SCHEMAS = [
   cron("report.cron", "推送时间", "默认每天 08:40"),
   num("report.jitter", "随机延迟(秒)", "到点后再随机等待 0~N 秒再生成，0 关闭", { max: 3600 }),
   groups("report.groupList", "推送群"),
-  num("report.fetch_retry", "单模块重试次数", "B站热点/60s/IT/动漫/摸鱼 任一模块拉取失败或为空时额外重试的次数，0 关闭", { max: 10 }),
+  num("report.fetch_retry", "单模块重试次数", "热搜/60s/IT/动漫/摸鱼 任一模块拉取失败或为空时额外重试的次数，0 关闭", { max: 10 }),
   num("report.fetch_retry_delay_ms", "单模块重试间隔(毫秒)", "每次单模块重试前等待的毫秒数", { step: 500 }),
   num("report.push_retry", "整体重生成轮数", "定时推送时日报仍缺模块，等待后整张重生成的最多轮数，0 = 缺模块也直接发", { max: 10 }),
   num("report.push_retry_delay_ms", "整体重生成间隔(毫秒)", "每轮重生成前等待的毫秒数，给上游恢复时间", { step: 1000 }),
@@ -74,6 +86,66 @@ const SCHEMAS = [
   cron("moyu.cron", "推送时间", "默认每天 10:00"),
   num("moyu.jitter", "随机延迟(秒)", "到点后再随机等待 0~N 秒，0 关闭", { max: 3600 }),
   groups("moyu.groupList", "推送群"),
+
+  divider("图里显示什么（定时推送和手动出图都生效）"),
+  modules("report", "日报模块"),
+  modules("moyu", "摸鱼日历模块"),
+  {
+    field: "hot.source",
+    label: "热搜来源",
+    bottomHelpMessage: "日报「热搜」模块用哪个平台；不可用时自动退回 B 站",
+    component: "Select",
+    componentProps: { options: Object.entries(HOT_SOURCES).map(([value, { name }]) => ({ label: name, value })) },
+  },
+  {
+    field: "news.sources",
+    label: "资讯来源",
+    bottomHelpMessage: "日报「资讯」模块用哪些来源，可多选，每个来源一块；某个来源不可用时用 IT 之家顶上",
+    component: "Select",
+    componentProps: { mode: "multiple", options: NEWS_SOURCES.map(([value, label]) => ({ label, value })) },
+  },
+  {
+    field: "news.rss_url",
+    label: "自定义 RSS 地址",
+    bottomHelpMessage: "资讯来源里选了「自定义 RSS」时填写，RSS 和 Atom 都支持",
+    component: "Input",
+    componentProps: { placeholder: "https://example.com/feed.xml" },
+  },
+  {
+    field: "quote.sources",
+    label: "今日一言内容",
+    bottomHelpMessage: "日报 / 摸鱼日历里「今日一言」显示什么，可多选，多选时每次出图随机挑一种。发病文学是网络段子，尺度偏大，群里慎用",
+    component: "Select",
+    componentProps: { mode: "multiple", options: QUOTE_SOURCES.map(([value, label]) => ({ label, value })) },
+  },
+  {
+    field: "douban.lists",
+    label: "豆瓣榜单",
+    bottomHelpMessage: "「豆瓣一周口碑榜」模块显示哪些榜。榜单一周才更新一次，选多个就每天轮一个",
+    component: "Select",
+    componentProps: { mode: "multiple", options: Object.entries(DOUBAN_LISTS).map(([value, { name }]) => ({ label: name, value })) },
+  },
+  {
+    field: "sports.leagues",
+    label: "赛事",
+    bottomHelpMessage: "「赛事赛程」模块显示哪些赛事今明两天的比赛，每个赛事最多 5 场；模块默认不开，要在上面勾选",
+    component: "Select",
+    componentProps: { mode: "multiple", options: Object.entries(LEAGUES).map(([value, { name }]) => ({ label: name, value })) },
+  },
+  {
+    field: "local.city",
+    label: "城市",
+    bottomHelpMessage: "天气与预报、空气质量、生活指数、油价模块显示哪个城市，填城市或区县名；这几个模块默认不开，要在上面勾选",
+    component: "Input",
+    componentProps: { placeholder: "上海" },
+  },
+  {
+    field: "market.currencies",
+    label: "汇率币种",
+    bottomHelpMessage: "日报 / 摸鱼日历里「今日汇率」显示的币种，按选择的顺序排列，建议不超过 5 个",
+    component: "Select",
+    componentProps: { mode: "multiple", options: Object.entries(CURRENCIES).map(([value, label]) => ({ label: `${label} ${value}`, value })) },
+  },
 
   divider("今日番剧推送"),
   sw("bangumi.isAutoPush", "定时推送"),
@@ -97,14 +169,14 @@ const SCHEMAS = [
 
   {
     field: "render.cover_width",
-    label: "番剧封面清晰度",
-    bottomHelpMessage: "日报「今日新番」和番剧图里封面的原图宽度；高清档拉取失败会自动退回小图。下一次出图即生效",
+    label: "封面清晰度",
+    bottomHelpMessage: "番剧、热剧、综艺、豆瓣榜、Epic 的封面都按它取最接近的大小；大图拉取失败会自动退回。下一次出图即生效",
     component: "Select",
     componentProps: {
       options: [
-        { label: "150px（小图，最省流量）", value: 150 },
-        { label: "200px", value: 200 },
-        { label: "400px（高清，推荐）", value: 400 },
+        { label: "小（最省流量）", value: 150 },
+        { label: "中", value: 200 },
+        { label: "大（高清，推荐）", value: 400 },
       ],
     },
   },
@@ -119,9 +191,37 @@ const SCHEMAS = [
     componentProps: { placeholder: "https://60s.b23.run" },
   },
   {
+    field: "api.six_backup",
+    label: "60s 备用实例",
+    bottomHelpMessage: "主实例不通时从前往后依次尝试；都不通再直接读官方接口。输入地址后回车添加，清空则不用备用实例",
+    component: "Select",
+    componentProps: { mode: "tags", open: false, placeholder: "https://…" },
+  },
+  {
     field: "api.alapi_token",
     label: "ALAPI Token",
     bottomHelpMessage: "预留字段，目前未使用",
+    component: "InputPassword",
+    componentProps: { placeholder: "可留空" },
+  },
+  {
+    field: "api.juhe_oil_key",
+    label: "聚合数据·油价 Key",
+    bottomHelpMessage: "可选，在聚合数据（juhe.cn）申请「国内油价」接口后填写。60s 和汽油价格网都查不到时才用，比默认的东方财富多 98# 汽油；留空不影响查油价",
+    component: "InputPassword",
+    componentProps: { placeholder: "可留空" },
+  },
+  {
+    field: "api.juhe_weather_key",
+    label: "聚合数据·天气 Key",
+    bottomHelpMessage: "可选，在聚合数据申请「天气预报」接口后填写（和油价的 key 不通用）。60s 和腾讯天气都不通时才用；留空不影响查天气",
+    component: "InputPassword",
+    componentProps: { placeholder: "可留空" },
+  },
+  {
+    field: "api.juhe_football_key",
+    label: "聚合数据·足球 Key",
+    bottomHelpMessage: "可选，在聚合数据申请「足球联赛」接口后填写。苏超只有它能查到；其它足球联赛在别的来源都不通时才用。留空不影响查其它赛事",
     component: "InputPassword",
     componentProps: { placeholder: "可留空" },
   },
@@ -136,6 +236,7 @@ const FIELDS = SCHEMAS.filter(s => s.field).map(s => s.field)
 const CRON_FIELDS = new Set(SCHEMAS.filter(s => s.component === "EasyCron").map(s => s.field))
 const NUMBER_FIELDS = new Set([...SCHEMAS.filter(s => s.component === "InputNumber").map(s => s.field), "render.cover_width"])
 const GROUP_FIELDS = new Set(SCHEMAS.filter(s => s.component === "GTags").map(s => s.field))
+const MODULE_FIELDS = new Set(["report.modules", "moyu.modules"])
 const BOOL_FIELDS = new Set(SCHEMAS.filter(s => s.component === "Switch").map(s => s.field))
 
 /* ---------------- 读写转换 ---------------- */
@@ -166,7 +267,8 @@ function normalize(field, value) {
     const list = Array.isArray(value) ? value : String(value ?? "").split(/[,，\s]+/)
     return [...new Set(list.map(v => String(v).trim()).filter(Boolean))]
   }
-  if (field === "cleanup.targets") return Array.isArray(value) ? value.map(String) : []
+  if (MODULE_FIELDS.has(field)) return normalizeModules(field.split(".")[0], value)
+  if (field === "cleanup.targets" || field === "market.currencies" || field === "quote.sources" || field === "douban.lists" || field === "sports.leagues" || field === "news.sources" || field === "api.six_backup") return Array.isArray(value) ? value.map(String) : []
   if (NUMBER_FIELDS.has(field)) {
     const n = Number(value)
     return Number.isFinite(n) && value !== "" && value !== null ? n : undefined
@@ -183,6 +285,7 @@ export function getConfigData() {
     let v = _.get(merged, f)
     if (CRON_FIELDS.has(f)) v = quartzToGuoba(v)
     if (GROUP_FIELDS.has(f)) v = (v || []).map(String)
+    if (MODULE_FIELDS.has(f)) v = normalizeModules(f.split(".")[0], v)
     _.set(out, f, v)
   }
   return out
@@ -211,17 +314,52 @@ export function planUpdate(data = {}) {
       errors.push(`api.six_base 必须是 http(s) 地址：${value}`); continue
     }
 
+    if (MODULE_FIELDS.has(f) && !value.length) {
+      errors.push(`${f} 至少要选一个模块`); continue
+    }
+
+    if (f === "quote.sources" && !value.length) {
+      errors.push("今日一言内容至少要选一个"); continue
+    }
+    if (f === "douban.lists" && !value.length) {
+      errors.push("豆瓣榜单至少要选一个；不想显示就在模块里去掉"); continue
+    }
+    if (f === "sports.leagues" && !value.length) {
+      errors.push("赛事至少要选一个；不想显示就在模块里去掉"); continue
+    }
+    if (f === "market.currencies" && !value.length) {
+      errors.push("汇率币种至少要选一个；不想显示汇率就在模块里去掉"); continue
+    }
+    if (f === "hot.source" && !HOT_SOURCES[value]) {
+      errors.push(`hot.source 不支持：${value}`); continue
+    }
+    if (f === "news.sources" && !value.length) {
+      errors.push("资讯来源至少要选一个；不想显示就在模块里去掉"); continue
+    }
+    if (f === "news.rss_url") {
+      const src = submitted(data, "news.sources")
+      if (value ? !/^https?:\/\/\S+$/i.test(value) : [].concat((src.has ? src.value : merged.news?.sources) || []).includes("rss")) {
+        errors.push("资讯来源选了自定义 RSS 时，要填 http(s) 开头的订阅地址"); continue
+      }
+    }
+
+    if (f === "api.six_backup" && value.some(u => !/^https?:\/\/\S+$/i.test(u))) {
+      errors.push("60s 备用实例要填 http(s) 开头的地址"); continue
+    }
+
     if (f === "render.scale" && !(value >= 1 && value <= 3)) {
       errors.push(`render.scale 清晰度倍数只能填 1~3：${value}`); continue
     }
 
     if (f === "render.cover_width" && ![150, 200, 400].includes(value)) {
-      errors.push(`render.cover_width 番剧封面清晰度只能选 150 / 200 / 400：${value}`); continue
+      errors.push(`render.cover_width 封面清晰度只能选 150 / 200 / 400：${value}`); continue
     }
 
+    // 模块列表只看选了哪些，写法和顺序不同不算改动
+    const same = saved => _.isEqual(MODULE_FIELDS.has(f) ? normalizeModules(f.split(".")[0], saved) : saved, value)
     const inUser = _.has(user, f)
-    if (inUser && _.isEqual(_.get(user, f), value)) continue
-    if (!inUser && _.isEqual(_.get(def, f), value)) continue // 等于默认值且原本没覆盖：不写，继续跟随默认
+    if (inUser && same(_.get(user, f))) continue
+    if (!inUser && same(_.get(def, f))) continue // 等于默认值且原本没覆盖：不写，继续跟随默认
     entries.push([f.split("."), value])
   }
 

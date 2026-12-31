@@ -2,9 +2,65 @@ export const OtherApi = {
   hitokoto: "https://v1.hitokoto.cn/?c=a",
   biliHot:  "https://s.search.bilibili.com/main/hotword",
   it:       "https://www.ithome.com/rss/",
+  rate:     "https://open.er-api.com/v6/latest/CNY", // 60s 汇率的来源，60s 失败时直接查
   anime:    "https://api.bgm.tv/calendar",
   anilist:  "https://graphql.anilist.co",   // bgm 源站宕机时的番剧兜底（独立于 bgm）
-  fuelBackup: "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPTA_WEB_YJ_JH&columns=ALL", // 60s 油价失败时的备用源
+  fuelSite: "http://www.qiyoujiage.com",    // 汽油价格网，60s 油价的原始来源；海外节点回源 522，国内正常
+  fuelBackup: "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPTA_WEB_YJ_JH&columns=ALL", // 东方财富，省级油价兜底
+}
+
+/** 日报「热搜」模块可选的来源，对应配置 hot.source；v3 / v2 是 60s 两版接口的路径，各平台自己的接口在 sources.js */
+export const HOT_SOURCES = {
+  bili:      { name: "B站热点", v3: "bili", v2: "bili" },
+  weibo:     { name: "微博热搜", v3: "weibo", v2: "weibo" },
+  zhihu:     { name: "知乎热榜", v3: "zhihu", v2: "zhihu" },
+  baidu:     { name: "百度热搜", v3: "baidu/hot", v2: "baidu/hot" },
+  douyin:    { name: "抖音热搜", v3: "douyin", v2: "douyin" },
+  toutiao:   { name: "头条热搜", v3: "toutiao", v2: "toutiao" },
+  tieba:     { name: "贴吧热议", v3: "tieba", v2: "baidu/tieba" },
+  quark:     { name: "夸克热点", v3: "quark", v2: "quark" },
+  ithome:    { name: "IT之家日榜", v3: "it-rank/day", v2: "it-rank/day" },
+}
+
+/** 今日热剧 / 今日综艺：依次尝试，前一个不通再用下一个。豆瓣热门要能直连豆瓣，后面的走 60s */
+export const HOT_SHOWS = {
+  drama:   [{ source: "豆瓣热门剧集", collection: "tv_hot" }, { source: "百度热播剧榜", v3: "baidu/tv", v2: "baidu/teleplay" }],
+  variety: [{ source: "豆瓣热门综艺", collection: "show_hot" }, { source: "豆瓣一周口碑榜", v3: "douban/show", v2: "douban/weekly/show_chinese" }],
+}
+
+/** 豆瓣一周口碑榜，对应配置 douban.lists；v3 / v2 是 60s 两版接口的路径，collection 是豆瓣自己的榜单名 */
+export const DOUBAN_LISTS = {
+  movie:       { name: "电影", v3: "douban/movie", v2: "douban/weekly/movie", collection: "movie_weekly_best" },
+  tv:          { name: "国内剧集", v3: "douban/tv", v2: "douban/weekly/tv_chinese", collection: "tv_chinese_best_weekly" },
+  tv_global:   { name: "全球剧集", v3: "douban/tv-global", v2: "douban/weekly/tv_global", collection: "tv_global_best_weekly" },
+  show:        { name: "国内综艺", v3: "douban/show", v2: "douban/weekly/show_chinese", collection: "show_chinese_best_weekly" },
+  show_global: { name: "全球综艺", v3: "douban/show-global", v2: "douban/weekly/show_global", collection: "show_global_best_weekly" },
+}
+
+/**
+ * 赛事，对应配置 sports.leagues。dqd / qq / espn / nhl / mlb / sina 是各来源里的编号，有哪个就用哪个来源；
+ * juhe 表示聚合数据支持（type 就是键名），苏超只有它能查，要填 key。table 是排名表的样式，不写就是足球积分榜
+ */
+export const LEAGUES = {
+  yingchao:  { name: "英超", dqd: 4, qq: 10082, espn: "soccer/eng.1", juhe: true },
+  xijia:     { name: "西甲", dqd: 3, qq: 10120, espn: "soccer/esp.1", juhe: true },
+  dejia:     { name: "德甲", dqd: 5, qq: 10129, espn: "soccer/ger.1", juhe: true },
+  yijia:     { name: "意甲", dqd: 9, qq: 10108, espn: "soccer/ita.1", juhe: true },
+  fajia:     { name: "法甲", dqd: 12, qq: 10142, espn: "soccer/fra.1", juhe: true },
+  zhongchao: { name: "中超", dqd: 43, qq: 10542, espn: "soccer/chn.1", juhe: true },
+  zhongjia:  { name: "中甲", qq: 10543 },
+  jiangsu:   { name: "苏超", juhe: true },
+  nba:       { name: "NBA", icon: "🏀", table: "record", qq: 100000, espn: "basketball/nba" },
+  cba:       { name: "CBA", icon: "🏀", table: "cba", qq: 100008, sina: true },
+  mlb:       { name: "MLB", icon: "⚾", table: "record", alias: ["棒球", "美职棒", "棒球大联盟"], qq: 100800, mlb: true, espn: "baseball/mlb" },
+  nhl:       { name: "NHL", icon: "🏒", table: "nhl", alias: ["冰球"], nhl: true, espn: "hockey/nhl" },
+  nfl:       { name: "NFL", icon: "🏈", table: "nfl", alias: ["橄榄球", "美式橄榄球"], qq: 100005, espn: "football/nfl" },
+}
+
+/** 汇率可选的币种 */
+export const CURRENCIES = {
+  USD: "美元", EUR: "欧元", JPY: "日元", HKD: "港币", GBP: "英镑", KRW: "韩元", TWD: "新台币", MOP: "澳门元",
+  SGD: "新加坡元", THB: "泰铢", MYR: "马来西亚林吉特", AUD: "澳元", CAD: "加元", CHF: "瑞士法郎", RUB: "卢布", VND: "越南盾",
 }
 
 export const WeekDay = {
@@ -22,8 +78,8 @@ const ZODIACS = [
 ]
 export function getZodiac(month, day) {
   return day < ZODIAC_BOUNDARIES[month - 1]
-    ? ZODIACS[month - 1]
-    : ZODIACS[month % 12]
+    ? ZODIACS[(month + 10) % 12]
+    : ZODIACS[month - 1]
 }
 
 const MOYU_QUOTES = [

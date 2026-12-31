@@ -1,0 +1,23 @@
+/* 万年历：摸鱼日历里的一块，也是「万年历」指令的主体 */
+.cal { color: #222538; }
+.cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; color: #6b6f80; }
+.cal-head b { font-size: 14px; color: #5b6ec9; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-week { text-align: center; font-size: 13px; font-weight: bold; color: #6b6f80; padding: 4px 0; background: #eef0fb; border-radius: 6px; }
+.cal-cell { position: relative; text-align: center; padding: 5px 0 6px; border-radius: 8px; line-height: 1.25; }
+.cal-cell b { display: block; font-size: 20px; }
+.cal-cell span { font-size: 12px; color: #8a8fa3; }
+.cal-cell span.special { color: #5b6ec9; font-weight: bold; }
+.cal-week.weekend, .cal-cell.weekend b { color: #e0574f; }
+.cal-cell.other { opacity: .35; }
+.cal-cell.active { background: #5b6ec9; }
+.cal-cell.active b, .cal-cell.active span, .cal-cell.active span.special { color: #fff; }
+.cal-mark { position: absolute; top: 3px; right: 14px; font-style: normal; font-size: 11px; line-height: 16px; width: 16px; border-radius: 4px; color: #fff; }
+.cal-mark.rest { background: #22a06b; }
+.cal-mark.work { background: #e0574f; }
+.cal-day { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #c8cff0; font-size: 13px; line-height: 1.7; }
+.cal-info b { color: #5b6ec9; }
+.cal-row { display: flex; align-items: flex-start; gap: 8px; margin-top: 4px; }
+.cal-row i { flex-shrink: 0; font-style: normal; color: #fff; width: 22px; line-height: 22px; text-align: center; border-radius: 50%; }
+.cal-row .yi { background: #22a06b; }
+.cal-row .ji { background: #e0574f; }

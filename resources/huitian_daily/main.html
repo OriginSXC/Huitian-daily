@@ -4,6 +4,8 @@
     <meta charset="utf-8" />
     <base href="{{_base}}" />
     <title>回天日报</title>
+    <link rel="stylesheet" href="../common/calendar.css" />
+    <link rel="stylesheet" href="../common/blocks.css" />
     <link rel="stylesheet" href="main.css" />
     <link rel="stylesheet" href="../common/created-by.css" />
     <style>#container { transform: scale({{_scale}}); transform-origin: 0 0; }</style>
@@ -27,7 +29,9 @@
           </div>
         </div>
 
+        {{if show.holiday || show.hot}}
         <div class="one-border">
+          {{if show.holiday}}
           <div class="moyu-border">
             <div class="moyu-title">
               <img src="./res/icon/fish.png" class="title-img" />摸鱼日历
@@ -42,18 +46,31 @@
             <p class="moyu-inner">{{nh}}</p>
             {{/each}}
           </div>
+          {{/if}}
+
+          {{if show.hot}}
           <div class="bili-border">
             <div class="moyu-title" style="left: 128px">
-              <img src="./res/icon/bilibili.png" class="title-img" />B站热点
+              {{if data.hot.source}}<img src="../common/icon/{{data.hot.source}}.png" class="title-img" />{{/if}}{{data.hot.title}}
             </div>
-            {{each data.data_bili s}}
+            {{each data.data_hot s i}}
             <p class="bili-text">
-              {{if s[1]}}<img src="{{s[1]}}" class="bili-icon" />{{/if}}{{s[0]}}
+              {{if s[1]}}<img src="{{s[1]}}" class="bili-icon" />{{else if data.hot.source && data.hot.source !== "bili"}}<b class="hot-rank">{{i + 1}}</b>{{/if}}<span>{{s[0]}}</span>
             </p>
             {{/each}}
           </div>
+          {{/if}}
         </div>
+        {{/if}}
 
+        {{each top b}}
+        <div class="extra-border">
+          <div class="moyu-title" style="left: -3px">{{if b.icon}}<img src="../common/icon/{{b.icon}}.png" class="title-img" />{{/if}}{{b.title}}</div>
+          {{if b.html}}{{@b.html}}{{else}}{{b.error}}{{/if}}
+        </div>
+        {{/each}}
+
+        {{if show.anime}}
         <div class="two-border">
           <div class="moyu-title" style="left: -3px">
             <img src="./res/icon/bgm.png" class="title-img" />今日新番
@@ -67,7 +84,16 @@
             {{/each}}
           </div>
         </div>
+        {{/if}}
 
+        {{each media b}}
+        <div class="extra-border">
+          <div class="moyu-title" style="left: -3px">{{if b.icon}}<img src="../common/icon/{{b.icon}}.png" class="title-img" />{{/if}}{{b.title}}</div>
+          {{if b.html}}{{@b.html}}{{else}}{{b.error}}{{/if}}
+        </div>
+        {{/each}}
+
+        {{if show.six}}
         <div class="three-border">
           <div class="moyu-title" style="left: -3px">
             <img src="./res/icon/60.png" class="title-img" />60S读世界
@@ -82,28 +108,47 @@
             {{/each}}
           </ul>
         </div>
+        {{/if}}
 
+        {{each data.news_list n}}
         <div class="four-border">
           <div class="moyu-title" style="left: -3px">
-            <img src="./res/icon/it.png" class="title-img" />IT资讯
+            {{if n.icon}}<img src="../common/icon/{{n.icon}}.png" class="title-img" />{{else}}{{n.emoji || "📰"}} {{/if}}{{n.title}}
           </div>
           <ul>
-            {{each data.data_it s}}
-              {{if data.full_show}}
-              <li class="full-show-text">{{s}}</li>
-              {{else}}
-              <li class="normal-text">{{s}}</li>
-              {{/if}}
+            {{each n.items s}}
+            <li class="full-show-text">{{s}}</li>
             {{/each}}
           </ul>
         </div>
+        {{/each}}
 
+        {{each blocks b}}
+        <div class="extra-border">
+          <div class="moyu-title" style="left: -3px">{{if b.icon}}<img src="../common/icon/{{b.icon}}.png" class="title-img" />{{/if}}{{b.title}}</div>
+          {{if b.html}}{{@b.html}}{{else}}{{b.error}}{{/if}}
+        </div>
+        {{/each}}
+
+        {{if market.length}}
+        <div class="market-row">
+          {{each market b}}
+          <div class="extra-border">
+            <div class="moyu-title" style="left: -3px">{{if b.icon}}<img src="../common/icon/{{b.icon}}.png" class="title-img" />{{/if}}{{b.title}}</div>
+            {{if b.html}}{{@b.html}}{{else}}{{b.error}}{{/if}}
+          </div>
+          {{/each}}
+        </div>
+        {{/if}}
+
+        {{if show.quote}}
         <div class="five-border">
           <div class="moyu-title" style="left: -3px">
-            <img src="./res/icon/hitokoto.png" class="title-img" />今日一言
+            <img src="./res/icon/hitokoto.png" class="title-img" />{{data.quote.title}}
           </div>
-          <p class="hitokoto-text">"{{data.data_hitokoto}}"</p>
+          <p class="hitokoto-text">{{data.quote.text}}</p>
         </div>
+        {{/if}}
 
         <div class="created-by">Created By {{_created.botName}}<span class="version">{{_created.botVersion}}</span> &amp; {{_created.pluginName}}<span class="version">{{_created.pluginVersion}}</span></div>
       </div>

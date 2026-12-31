@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="{{_base}}" />
+    <title>回天日报</title>
+    <link rel="stylesheet" href="../common/calendar.css" />
+    <link rel="stylesheet" href="../common/blocks.css" />
+    <link rel="stylesheet" href="../common/created-by.css" />
+    <link rel="stylesheet" href="main.css" />
+    <style>#container { transform: scale({{_scale}}); transform-origin: 0 0; }</style>
+  </head>
+  <body>
+    <div class="page" id="container">
+      {{each cards c}}
+      <div class="card"><h3>{{if c.icon}}<img src="../common/icon/{{c.icon}}.png" class="title-icon" />{{/if}}{{c.title}}</h3>{{@c.html}}</div>
+      {{/each}}
+      <div class="created-by">Created By {{_created.botName}}<span class="version">{{_created.botVersion}}</span> &amp; {{_created.pluginName}}<span class="version">{{_created.pluginVersion}}</span></div>
+    </div>
+  </body>
+</html>

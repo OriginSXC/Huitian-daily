@@ -32,8 +32,9 @@
 - ✅ **指令触发 + 定时推送**（Yunzai 原生 `task` 机制 + `cron` 表达式）
 - ✅ **群订阅按频道独立**：`日报 / 摸鱼 / 番剧` 三类可分别开关
 - ✅ **失败自动降级**：日报里任意一项数据源挂了用占位文案，其它照常出图；单模块拉取失败自动重试，定时推送缺模块时整张重生成
-- ✅ **数据源兜底**：Bangumi 宕机自动切 AniList；节假日安排未公布时用本地农历推算节日倒计时
+- ✅ **数据源兜底**：60s 有备用实例，都不通时直接读官方或上游接口（各平台热搜、静态镜像、Epic、百度百科、腾讯天气、金价查询网、豆瓣等）；Bangumi 宕机自动切 AniList；节假日安排未公布时用本地农历推算节日倒计时
 - ✅ **按天缓存**：同一天的相同图直接命中缓存返回，秒级响应
+- ✅ **模块可选**：日报和摸鱼日历里显示哪些内容可以自己勾选，万年历、历史上的今天、今日热剧、今日综艺、豆瓣口碑榜、Epic、金价、汇率、天气、油价等两边都能放；热搜可换成微博、知乎、抖音等，资讯来源可选 AI、体育、足球、Hacker News 或自定义 RSS，能同时开几个，今日一言可换成段子、运势、答案之书等
 - ✅ **锅巴面板**：全部配置可在 [锅巴](https://github.com/guoba-yunzai/guoba-plugin) 网页里改，推送时间保存即生效，无需重启
 - ✅ **清晰度可调**：`render.scale` 1~3 倍出图，默认 2 倍，排版不变、文字更清晰
 - ✅ **版本署名**：每张图底部标注云崽和插件版本，如 `Created By TRSS-Yunzai 3.1.3 & Huitian-daily 1.1.0`
@@ -48,10 +49,15 @@
 | 今日番剧 | 任何形式 | Bangumi 当日放送 |
 | 每日番剧 / 本周番剧 / 每周番剧 | 任何形式 | 一周番剧总览（4×7 网格） |
 | 每日一言 | 任何形式 | 一条 hitokoto |
-| 摸鱼日历 | 任何形式 | 今日摸鱼海报（含节假日倒计时） |
+| 摸鱼日历 | 任何形式 | 今日摸鱼海报（含当月万年历、历史上的今天、节假日倒计时，可选） |
+| 万年历 | 任何形式 | 当月月历：农历、节气、节日、放假调休，以及当天干支和宜忌。可查 1901～2100 年：`万年历 下月` / `万年历 2027年2月` / `万年历 2027-2-6` |
 | 历史上的今天 | 任何形式 | 时间线 + 卡片，按事件类型区分颜色 |
 | epic免费游戏 | 任何形式 | Epic 当前及即将到来的免费游戏 |
-| `<地区>今日油价` | 任何形式 | 如 `上海今日油价`；不带地区 = 主要省市。60s 接口查不到时自动改用东方财富的省级价格 |
+| `<地区>今日油价` | 任何形式 | 如 `上海今日油价`；不带地区 = 主要省市。60s 接口查不到时直接读汽油价格网（国内可用，含市县价和调价预测），再不行用东方财富的省级价格 |
+| 今日热剧 / 今日综艺 | 任何形式 | 当前热门剧集、综艺各 10 部，带封面和评分 |
+| 豆瓣榜 | 任何形式 | 豆瓣一周口碑榜：电影、国内外剧集、国内外综艺各前 5 名，带封面和评分 |
+| `#英超` / `#NBA赛程` / `#CBA排名` 等 | 任何形式，须带 `#` | 近期赛程（含比分）和排名。支持英超、西甲、德甲、意甲、法甲、中超、中甲、苏超、NBA、CBA、MLB（棒球）、NHL（冰球）、NFL（橄榄球）；苏超要先填聚合数据的 key |
+| `#<城市>天气` | 任何形式，须带 `#` | 如 `#上海天气` / `#昆山天气`，一张图给出天气预报、空气质量和生活指数；`#天气` 用配置里的城市（`local.city`） |
 | 日报推送开启 / 关闭 / 状态 | 群主/管理员/主人 | 频道级订阅；可加参数 `日报 / 摸鱼 / 番剧` |
 | 日报帮助 | 任何形式 | 帮助图卡 |
 
@@ -131,10 +137,11 @@ report:
   jitter: 50                              # 到点后随机延后 0~N 秒，0 关闭
   isAutoPush: true
   groupList: ['123456789', '987654321']   # 填入推送目标群号
-  fetch_retry: 2                          # 单模块（B站/60s/IT/动漫/摸鱼）拉取失败时额外重试次数
+  fetch_retry: 2                          # 单模块（热搜/60s/IT/动漫/摸鱼）拉取失败时额外重试次数
   fetch_retry_delay_ms: 3000
   push_retry: 3                           # 定时推送时整张日报仍缺模块，等待后重生成的最多轮数
   push_retry_delay_ms: 60000
+  modules: ['holiday', 'hot', 'anime', 'six', 'news', 'epic', 'gold', 'rate', 'quote']   # 日报里显示的模块，见下方说明
 
 # 摸鱼日历推送
 moyu:
@@ -142,6 +149,36 @@ moyu:
   jitter: 50
   isAutoPush: true
   groupList: ['123456789']
+  modules: ['tip', 'calendar', 'history', 'timeline', 'salary', 'festival', 'quote']
+
+# 日报「热搜」模块的来源
+hot:
+  source: 'bili'                          # bili / weibo / zhihu / baidu / douyin / toutiao / tieba / quark / ithome
+
+# 日报「资讯」模块的来源
+news:
+  sources: ['ithome']                     # ithome / ai / sports / football / basketball / hackernews / rss，可多选
+  rss_url: ''                             # sources 里有 rss 时填订阅地址
+
+# 「今日一言」模块的内容，可多选
+quote:
+  sources: ['hitokoto']                 # hitokoto / duanzi / luck / kfc / answer / fabing
+
+# 豆瓣一周口碑榜，选多个就每天轮一个
+douban:
+  lists: ['movie', 'tv', 'tv_global', 'show', 'show_global']
+
+# 赛事赛程模块显示哪些赛事
+sports:
+  leagues: ['yingchao', 'xijia', 'dejia', 'yijia', 'fajia', 'zhongchao', 'nba', 'cba']
+
+# 天气与预报 / 空气质量 / 生活指数 / 油价模块显示哪个城市
+local:
+  city: '上海'
+
+# 汇率模块
+market:
+  currencies: ['USD', 'EUR', 'JPY', 'HKD', 'GBP']
 
 # 每日番剧推送
 bangumi:
@@ -159,11 +196,15 @@ cleanup:
 # 出图清晰度
 render:
   scale: 2                                # 倍数 1~3，可填小数；越大越清晰、文件也越大
-  cover_width: 400                        # 番剧封面原图宽度：150（小图）/ 200 / 400
+  cover_width: 400                        # 封面清晰度：150（小）/ 200（中）/ 400（大）
 
 # 外部 API
 api:
   six_base: 'https://60s.b23.run'         # 60s 接口实例，优先用 v3、旧实例自动退回 v2；官方 60s.viki.moe 会被 CF 挑战拦截，默认用公共实例
+  six_backup: ['https://60s.114128.xyz', 'https://60s.crystelf.top']   # 主实例不通时依次试的 60s 实例
+  juhe_oil_key: ''                        # 可选，聚合数据「国内油价」的 key；留空不用
+  juhe_weather_key: ''                    # 可选，聚合数据「天气预报」的 key；留空不用
+  juhe_football_key: ''                   # 可选，聚合数据「足球联赛」的 key；留空不用
   timeout_ms: 15000                       # 单个接口请求超时
   image_timeout_ms: 8000                  # 渲染前预抓外链图的单张超时
 
@@ -177,9 +218,22 @@ command:
 > * **定时推送开关**：`isAutoPush`（清缓存是 `cleanup.enable`）
 > * **推送目标**：`groupList`（每个频道独立）
 > * **失败重试**：`report.fetch_retry`（单模块）/ `report.push_retry`（整张重生成）
+> * **显示哪些模块**：`report.modules`（日报）/ `moyu.modules`（摸鱼日历），锅巴里也能勾选；出图顺序固定，改完下一次出图即生效
+>   * 两边都能放：`calendar` 万年历、`drama` 今日热剧、`variety` 今日综艺、`douban` 豆瓣一周口碑榜、`sports` 赛事赛程、`history` 历史上的今天、`epic` Epic 免费游戏、`gold` 今日金价、`rate` 今日汇率、`weather` 天气与预报、`air` 空气质量、`life` 生活指数、`oil` 今日油价、`quote` 今日一言
+>   * 仅日报：`holiday` 摸鱼日历、`hot` 热搜、`anime` 今日新番、`six` 60S读世界、`news` 资讯
+>   * 仅摸鱼日历：`tip` 摸鱼提醒、`timeline` 摸鱼时间轴、`salary` 发工资倒计时、`festival` 节日倒计时
+>   * 默认：万年历和历史上的今天在摸鱼日历，今日新番、Epic、金价、汇率在日报；今日热剧、今日综艺、豆瓣口碑榜、赛事赛程、天气与预报、空气质量、生活指数、油价默认不开，要自己加上
+> * **热搜来源**：`hot.source`，可选 `bili` B站（默认）、`weibo` 微博、`zhihu` 知乎、`baidu` 百度、`douyin` 抖音、`toutiao` 头条、`tieba` 贴吧、`quark` 夸克、`ithome` IT之家日榜；选的来源不可用时自动退回 B 站
+> * **资讯来源**：`news.sources`，可选 `ithome` IT之家（默认）、`ai` AI资讯、`sports` 体育新闻、`football` 足球新闻、`basketball` 篮球新闻、`hackernews` Hacker News（英文）、`rss` 自定义（地址填 `news.rss_url`）；可以多选，每个来源一块，选得多时每块少放几条。某个来源不可用时用 IT 之家顶上
+> * **今日一言内容**：`quote.sources`，可选 `hitokoto` 一言（默认）、`duanzi` 段子、`luck` 运势、`kfc` 疯狂星期四文案、`answer` 答案之书、`fabing` 发病文学（尺度偏大，群里慎用）；多选时每次出图随机挑一种
+> * **豆瓣榜单**：`douban.lists`，可选 `movie` 电影、`tv` 国内剧集、`tv_global` 全球剧集、`show` 国内综艺、`show_global` 全球综艺，默认全选。榜单一周才更新一次，所以每天轮一个；想一次看全发 `#豆瓣榜`
+> * **赛事**：`sports.leagues`，足球 `yingchao` 英超、`xijia` 西甲、`dejia` 德甲、`yijia` 意甲、`fajia` 法甲、`zhongchao` 中超、`zhongjia` 中甲、`jiangsu` 苏超（要填聚合数据的足球 key，没有别的来源），篮球 `nba`、`cba`，以及 `mlb` 棒球、`nhl` 冰球、`nfl` 橄榄球；模块显示今明两天的比赛，每个赛事最多 5 场，完整赛程和排名用指令看
+> * **城市**：`local.city`，天气与预报、空气质量、生活指数、油价都按它显示，默认上海；填城市或区县名
+> * **汇率币种**：`market.currencies`
 > * **出图清晰度**：`render.scale`，对所有由插件渲染的图生效（60s早报是官方海报，不受影响）。日报 1 倍约 608px 宽 / 350KB，2 倍约 1216px 宽 / 1MB，3 倍约 1.6MB；下一次出图即生效，当天已缓存的图也会按新倍数重新生成。每周番剧图很长，2 倍约 3.5MB，嫌大可调低
-> * **番剧封面清晰度**：`render.cover_width`，影响日报「今日新番」和今日 / 每周番剧图的封面；高清档拉取失败会自动退回小图
-> * **API 域名**：`api.six_base`（默认实例不可用时可换其它 60s 公共实例或自建）
+> * **封面清晰度**：`render.cover_width`，150（小，省流量）/ 200（中）/ 400（大，默认）三档，今日新番、番剧图、热剧、综艺、豆瓣榜、Epic 的封面都按它取最接近的大小；大图拉取失败会自动退回
+> * **聚合数据（可选）**：油价、天气和足球联赛可以再加一个备用来源，在 [聚合数据](https://www.juhe.cn/) 分别申请「国内油价」「天气预报」「足球联赛」接口，把 key 填到 `api.juhe_oil_key` / `api.juhe_weather_key` / `api.juhe_football_key`（只写在 `config.yaml`，不要公开）。不填也能正常使用；填了只在其它来源都不通时才查，节省次数。油价填了之后，海外也能查到 98# 汽油
+> * **API 域名**：`api.six_base` 是主实例，可换成其它 60s 公共实例或自建的；不通时自动试 `api.six_backup` 里的备用实例，都不通再直接读官方或上游接口。60s 完全不能用时，所有模块仍能正常显示
 
 > **💡 Cron 小贴士**：格式为 6 段「秒 分 时 日 月 周」。周字段写 `?`（Quartz 风格）或 `*` 效果相同，推荐写 `*`，如 `0 40 8 * * *`；锅巴面板里也会显示成 `*`。
 
@@ -195,7 +249,7 @@ command:
 
 ## 指令示例
 
-* **手动出图**：`#回天日报` / `#60s早报` / `#摸鱼日历` / `#今日番剧` / `#每周番剧` / `#历史上的今天` / `#epic免费游戏` / `#上海今日油价`
+* **手动出图**：`#回天日报` / `#60s早报` / `#摸鱼日历` / `#万年历` / `#今日番剧` / `#每周番剧` / `#历史上的今天` / `#epic免费游戏` / `#上海今日油价` / `#上海天气` / `#豆瓣榜`
 * **群订阅**（群主/管理员/主人）：
   - 开启全部三类：`#日报推送开启`
   - 仅订阅摸鱼日历：`#日报推送开启 摸鱼`
@@ -205,11 +259,15 @@ command:
 
 ## 数据源
 
-- [60s API](https://github.com/vikiboss/60s)（60 秒读懂世界 / Epic / 历史 / 油价，油价地区表也取自该项目）
+- [60s API](https://github.com/vikiboss/60s)（60 秒读懂世界 / Epic / 历史 / 油价 / 金价 / 汇率 / 天气 / 豆瓣口碑榜 / 各平台热搜 / AI 资讯 / Hacker News / 段子等文案，油价地区表也取自该项目）
+- 赛事：懂球帝、腾讯体育、NHL / MLB 官方接口，备用 ESPN 和新浪体育
+- 今日热剧 / 今日综艺：豆瓣热门；连不上豆瓣时分别改用百度热播剧榜、豆瓣一周口碑综艺榜（走 60s API），图上会标明来源
+- 油价兜底：[汽油价格网](http://www.qiyoujiage.com/)（60s 的原始来源，国内可用）→ [聚合数据](https://www.juhe.cn/)（填了 key 才用）→ 东方财富（省级价格，海外也能用）
 - [Bangumi API](https://api.bgm.tv/calendar)（番剧周日程；源站故障时自动切 [AniList](https://anilist.co/) 兜底）
 - [Hitokoto](https://v1.hitokoto.cn/)（每日一言）
 - [IT 之家 RSS](https://www.ithome.com/rss/)（IT 资讯）
 - 放假与调休：[ShuYZ 中国节假日日历](https://github.com/lanceliao/china-holiday-calender)，备用 [chinese-days](https://github.com/vsme/chinese-days)，本地计算；联网取不到时用内置的一份，新一年安排未公布时用内置农历库推算节日
+- 农历、节气、宜忌：[lunar-javascript](https://github.com/6tail/lunar-javascript)（已内置，本地计算）
 
 ## 风格自定义
 

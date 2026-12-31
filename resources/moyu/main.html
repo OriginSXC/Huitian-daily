@@ -5,6 +5,8 @@
     <base href="{{_base}}" />
     <title>摸鱼日历 - 今日摸鱼指数查询</title>
     <link rel="stylesheet" href="main.css" />
+    <link rel="stylesheet" href="../common/calendar.css" />
+    <link rel="stylesheet" href="../common/blocks.css" />
     <link rel="stylesheet" href="../common/created-by.css" />
     <style>#container { transform: scale({{_scale}}); transform-origin: 0 0; }</style>
   </head>
@@ -39,6 +41,7 @@
         </div>
       </div>
 
+      {{if show.tip}}
       <div class="info-block">
         <div class="info-text">
           <div class="info-text-top">
@@ -64,10 +67,31 @@
           </div>
         </div>
 
-        <img class="info-img" id="randomFishImg" src="{{fish_img_url}}" alt="摸鱼图片" />
+        {{if fish_img_url}}<img class="info-img" id="randomFishImg" src="{{fish_img_url}}" alt="摸鱼图片" />{{/if}}
       </div>
+      {{/if}}
 
+      {{each blocks b}}
+      <div class="block">
+        <h3>{{if b.icon}}<img src="../common/icon/{{b.icon}}.png" class="title-icon" />{{/if}}{{b.title}}</h3>
+        {{@b.html}}
+      </div>
+      {{/each}}
+
+      {{if market.length}}
       <div class="timeline-container">
+        {{each market b}}
+        <div class="block">
+          <h3>{{if b.icon}}<img src="../common/icon/{{b.icon}}.png" class="title-icon" />{{/if}}{{b.title}}</h3>
+          {{@b.html}}
+        </div>
+        {{/each}}
+      </div>
+      {{/if}}
+
+      {{if show.timeline || show.salary}}
+      <div class="timeline-container">
+        {{if show.timeline}}
         <div class="block" id="timeline">
           <h3>🔔 今日摸鱼时间轴</h3>
           <div style="font-size: 13px; line-height: 1.8">
@@ -79,7 +103,9 @@
             17:30 准备跑路
           </div>
         </div>
+        {{/if}}
 
+        {{if show.salary}}
         <div class="block" id="salary-countdown">
           <h3>💰 发工资倒计时</h3>
           <div style="font-size: 13px; line-height: 1.8" id="salaryDays">
@@ -88,7 +114,9 @@
             {{/each}}
           </div>
         </div>
+        {{/if}}
       </div>
+      {{/if}}
 
       {{if festivals.length}}
       <div class="block" id="festival">
@@ -98,7 +126,7 @@
       {{/if}}
 
       <div class="footer" id="footerText">
-        <span id="footer-quote">{{footer_quote}}</span><br />
+        {{if quote}}<span id="footer-quote">{{if quote.title !== "今日一言"}}<b>{{quote.title}}</b>　{{/if}}{{quote.text}}</span><br />{{/if}}
         <span class="footer-note">本页面仅供精神放松使用，对老板无效。</span>
       </div>
 

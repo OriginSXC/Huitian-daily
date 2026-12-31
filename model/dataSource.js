@@ -1,23 +1,32 @@
 import fs from "node:fs"
 import fetch from "node-fetch"
-import { api } from "./api.js"
+import { api, hitokotoText } from "./api.js"
 import { render, cachePath, coverWidth } from "./render.js"
 import { get as cfg } from "./config.js"
 import { upcomingFestivals } from "./festival.js"
 import { getMoyuCalendar } from "./holiday.js"
+import { getFuelPrice } from "./fuel.js"
+import { calendarHtml } from "./calendar.js"
+import { createLoader } from "./loader.js"
+import { NEWS_SOURCES, enabledModules, contentTag } from "./modules.js"
+import {
+  BLOCKS, coverUrls, doubanHtml, doubanTitle, getHistoryData, leagueMatchesHtml, leagueTableHtml, localCity,
+} from "./blocks.js"
 import {
   WeekDay, MoyuData, getZodiac, numToCn,
-  MAIN_CHINA_CITIES, HistoryEventType,
+  MAIN_CHINA_CITIES, DOUBAN_LISTS, LEAGUES,
 } from "./constants.js"
 
 const FAIL = {
   hitokoto: "如果不能忠于自己的心，胜负又有什么价值呢？ ---【塔希里亚故事集】",
   fest:     [["获取节日信息失败 QAQ", 0]],
-  bili:     [["获取B站热点失败 QAQ", null]],
+  hot:      [["获取热搜失败 QAQ", null]],
   six:      ["获取60秒读世界失败 QAQ"],
-  it:       ["获取IT资讯失败 QAQ"],
+  news:     ["获取资讯失败 QAQ"],
   anime:    [["获取动漫资讯失败 QAQ", null]],
 }
+
+const FAIL_QUOTE = { title: "今日一言", text: `"${FAIL.hitokoto}"` }
 
 function fmtDate(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
@@ -26,8 +35,6 @@ function fmtDate(d = new Date()) {
 function safe(promise) {
   return promise.then(v => ({ ok: true, v })).catch(e => ({ ok: false, e }))
 }
-
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)) }
 
 /**
  * 把 tuple 列表里某一列的外链图并行预抓成 data URI（失败→空串），
@@ -45,41 +52,37 @@ async function inlineTupleImages(list, idx) {
   }))
 }
 
-/**
- * 拉取并整形单个模块；拿不到可用数据时按配置重试（兜底）。
- * @param label  日志名称
- * @param fn     async，返回"整形后可用值"或 null（视为不可用，触发重试）
- * @param retry  额外重试次数
- * @param delay  每次重试前的等待毫秒
- * @returns 可用值，或全部失败后返回 null
- */
-async function fetchModule(label, fn, retry = 0, delay = 0) {
-  for (let i = 0; i <= retry; i++) {
-    try {
-      const v = await fn()
-      if (v != null) return v
-      logger.warn(`[Huitian-daily] ${label} 返回空数据${i < retry ? "，稍后重试" : ""}`)
-    } catch (e) {
-      logger.warn(`[Huitian-daily] ${label} 拉取失败: ${e.message}${i < retry ? "，稍后重试" : ""}`)
-    }
-    if (i < retry) await sleep(delay)
-  }
-  return null
+/** 并发拉取已开启的共用模块（见 blocks.js），返回 [{ title, html, error, slot }]；html 为 null 时 error 是占位文案 */
+async function loadBlocks(mods, load) {
+  const list = await Promise.all(Object.entries(BLOCKS).filter(([k]) => mods.has(k)).map(async ([, b]) => {
+    const { value, reason, hidden } = await load(b.label, b.html)
+    return { ...b, title: b.title(), html: value, error: reason || "获取失败 QAQ", hidden }
+  }))
+  return list.filter(b => !b.hidden)
 }
 
-function pickHitokotoText(j) {
-  if (!j) return null
-  const who = j.from_who || ""
-  const src = j.from ? `【${j.from}】` : ""
-  return `${j.hitokoto} ---${who}${src}`
+/** 「资讯」模块：每个来源一块，来源选得多时每块少放几条；某个来源不可用时用 IT 之家顶上 */
+async function loadNews(load) {
+  const chosen = NEWS_SOURCES.map(([k]) => k).filter(k => (cfg("news").sources || []).includes(k))
+  const list = chosen.length ? chosen : ["ithome"]
+  const fallback = list.includes("ithome") ? undefined : () => api.getItNews()
+  const max = [11, 8, 6][Math.min(list.length, 3) - 1]
+  const news = await Promise.all(list.map(async k => {
+    const { value } = await load(`资讯 ${k}`, () => api.getNews(k), fallback)
+    return value ? { ...value, items: value.items.slice(0, max) } : { title: "资讯", items: FAIL.news }
+  }))
+  return news.filter((n, i) => n.title === "资讯" || news.findIndex(x => x.title === n.title) === i) // 几个来源都用 IT 之家顶上时只留一块
 }
+
+/** 「今日一言」模块：选的内容拿不到时用一言，再不行用内置的一句 */
+const loadQuote = load => load("今日一言", () => api.getQuote(), () => api.getHitokotoQuote()).then(r => r.value || FAIL_QUOTE)
 
 /* ---------------- 单功能图 ---------------- */
 
 export async function getHitokotoText() {
   try {
     const j = await api.getHitokoto()
-    return pickHitokotoText(j) || FAIL.hitokoto
+    return hitokotoText(j) || FAIL.hitokoto
   } catch (e) {
     logger.warn(`[Huitian-daily] getHitokoto: ${e.message}`)
     return FAIL.hitokoto
@@ -129,15 +132,26 @@ export async function get60sImage() {
   return segment.image(url)
 }
 
+const MOYU_BUDGET = 20_000
+
 export async function getMoyuImage() {
   const now = new Date()
-  const file = cachePath("moyu", now)
+  const mods = enabledModules("moyu")
+  const file = cachePath("moyu", now, contentTag(mods))
+  if (fs.existsSync(file)) return segment.image(fs.readFileSync(file))
+
+  // 这里没拉到就少一块照常出图，不值得让人久等：最多重试一次，单块最多等 MOYU_BUDGET
+  const { fetch_retry: retry = 2, fetch_retry_delay_ms: delay = 3000 } = cfg("report")
+  const loader = createLoader({ retry: Math.min(retry, 1), delay, budget: MOYU_BUDGET })
   const fishIndex = Math.floor(Math.random() * 100) + 1
   // 外链图预抓内联，规避 Chromium 冷启动穿代理拉图导致的 networkidle 超时
-  const [topGifUrl, fishImgUrl] = await Promise.all([
+  const [topGifUrl, fishImgUrl, blocks, quote] = await Promise.all([
     api.fetchImageDataURI(MoyuData.topGifUrl),
-    api.fetchImageDataURI(MoyuData.randomFishImg()),
+    mods.has("tip") ? api.fetchImageDataURI(MoyuData.randomFishImg()) : "",
+    loadBlocks(mods, loader.load),
+    mods.has("quote") ? loadQuote(loader.load) : null,
   ])
+  const ready = blocks.filter(b => b.html)
   const ctx = {
     top_gif_url: topGifUrl,
     year_month_text: `${now.getFullYear()}年${now.getMonth() + 1}月`,
@@ -146,7 +160,7 @@ export async function getMoyuImage() {
     is_weekend: jsWeekday(now) >= 5,
     weekend_num: Math.max(0, 5 - jsWeekday(now)),
     greeting_text:
-      `${MoyuData.greeting(now.getHours())}，摸鱼人！工作再忙一定不要忘记休息哦！起身去茶水间，去厕所走走，钱是老板的但命是自己的，祝愿摸鱼人愉快的渡过每一天...\``,
+      `${MoyuData.greeting(now.getHours())}，摸鱼人！工作再忙一定不要忘记休息哦！起身去茶水间，去厕所走走，钱是老板的但命是自己的，祝愿摸鱼人愉快的渡过每一天...`,
     fortune_text: MoyuData.randomFortune(),
     fish_index: fishIndex,
     fish_level_text: MoyuData.moyuLevel(fishIndex),
@@ -154,45 +168,92 @@ export async function getMoyuImage() {
     zodiac_quote: MoyuData.randomZodiacQuote(),
     fish_img_url: fishImgUrl,
     salary_lines: MoyuData.salaryLines(now),
-    festivals: upcomingFestivals(now),
-    footer_quote: await getHitokotoText(),
+    festivals: mods.has("festival") ? upcomingFestivals(now) : [],
+    show: Object.fromEntries([...mods].map(k => [k, true])),
+    blocks: ready.filter(b => b.slot !== "market"),
+    market: ready.filter(b => b.slot === "market"),
+    quote,
   }
   return render("moyu", ctx, {
-    cacheFile: file,
+    cacheFile: loader.complete() ? file : undefined, // 不完整就不缓存，下次再试
     pageGotoParams: { waitUntil: "networkidle2", timeout: 30000 },
   })
+}
+
+/** 万年历：date 所在月份的月历，并高亮这一天、给出当天宜忌 */
+export async function getCalendarImage(date = new Date()) {
+  return render("cards", { cards: [{ title: BLOCKS.calendar.title(), html: await calendarHtml(date) }] })
+}
+
+/** 豆瓣一周口碑榜：五个榜合成一张图；拉不到的榜略过，全拉不到时抛错 */
+export async function getDoubanImage() {
+  const file = cachePath("douban", new Date(), `_c${coverWidth()}`)
+  if (fs.existsSync(file)) return segment.image(fs.readFileSync(file))
+  const results = await Promise.all(Object.keys(DOUBAN_LISTS).map(async k => {
+    const r = await safe(doubanHtml(k))
+    return { ...r, icon: BLOCKS.douban.icon, title: doubanTitle(k), html: r.v }
+  }))
+  const cards = results.filter(r => r.html)
+  if (!cards.length) throw results[0].e || new Error("豆瓣接口返回空")
+  return render("cards", { cards }, { cacheFile: cards.length === results.length ? file : undefined })
+}
+
+/** 今日热剧 / 今日综艺单独出图；kind 为 drama / variety */
+export async function getHotShowImage(kind) {
+  const file = cachePath(kind, new Date(), `_c${coverWidth()}`)
+  if (fs.existsSync(file)) return segment.image(fs.readFileSync(file))
+  const html = await BLOCKS[kind].html()
+  if (!html) throw new Error(`${BLOCKS[kind].label}返回空`)
+  return render("cards", { cards: [{ title: BLOCKS[kind].title(), html }] }, { cacheFile: file })
+}
+
+/** 赛事图；parts 为 matches 赛程 / table 排名。拉不到的一块略过，都拉不到时抛错 */
+export async function getLeagueImage(league, parts) {
+  const { name, icon = "⚽", table } = LEAGUES[league]
+  const make = { matches: ["近期赛程", leagueMatchesHtml], table: [table ? "排名" : "积分榜", leagueTableHtml] }
+  const results = await Promise.all(parts.map(async p => {
+    const r = await safe(make[p][1](league))
+    return { ...r, title: `${icon} ${name}${make[p][0]}`, html: r.v }
+  }))
+  const cards = results.filter(r => r.html)
+  if (!cards.length) throw results[0].e || new Error("没有数据")
+  return render("cards", { cards })
+}
+
+/** 城市天气：天气与预报、空气质量、生活指数合成一张图；查不到的项目略过，一项都没有时抛错 */
+export async function getWeatherImage(city = localCity()) {
+  const results = await Promise.all(["weather", "air", "life"].map(async k => {
+    const r = await safe(BLOCKS[k].html(city))
+    return { ...r, title: BLOCKS[k].title(city), html: r.v }
+  }))
+  const cards = results.filter(r => r.html)
+  if (!cards.length) throw results[0].e || new Error("天气接口返回空")
+  return render("cards", { cards })
 }
 
 export async function getHistoryImage() {
   const today = new Date()
   const file = cachePath("history", today)
-  const data = await api.getTodayInHistory()
-  if (!data?.items) throw new Error("today-in-history 返回缺少 items")
-  const items = [...data.items].sort((a, b) => {
-    const ay = /^\d+$/.test(a.year) ? Number(a.year) : 0
-    const by = /^\d+$/.test(b.year) ? Number(b.year) : 0
-    return ay - by
-  }).map(it => {
-    const t = HistoryEventType[it.type] || HistoryEventType.event
-    return { ...it, _label: t.label, _color: t.color, _emoji: t.emoji }
-  })
+  const data = await getHistoryData()
   const ctx = {
     month: String(data.month).padStart(2, "0"),
     day: String(data.day).padStart(2, "0"),
     weekday_cn: WeekDay.nameCn(jsWeekday(today)),
-    items,
+    items: data.items,
   }
   return render("history", ctx, { cacheFile: file })
 }
 
 export async function getEpicImage() {
   const today = new Date()
-  const file = cachePath("epic", today)
+  const file = cachePath("epic", today, `_c${coverWidth()}`)
   const games = await api.getEpicFree()
   if (!games.length) throw new Error("epic API 返回空")
+  const covers = await Promise.all(games.map(g => api.fetchImageDataURI(coverUrls(g.cover))))
   const ctx = {
-    games: games.map(g => ({
+    games: games.map((g, i) => ({
       ...g,
+      cover: covers[i],
       _desc_lines: (g.description || "").split(/\r?\n/).slice(0, 6),
     })),
     today: fmtDate(today),
@@ -202,12 +263,15 @@ export async function getEpicImage() {
 
 export async function getOilImage(region) {
   const list = region ? [region] : MAIN_CHINA_CITIES
-  const results = await Promise.all(list.map(c => safe(api.getFuelPrice(c))))
-  // 备用源只有省级价格，深圳会和广东重复，按地区去重
+  const results = await Promise.all(list.map(c => safe(getFuelPrice(c))))
+  // 东方财富只有省级价格，深圳会和广东重复，按地区去重
   const seen = new Set()
   const ok = results.filter(r => r.ok && r.v).map(r => r.v)
     .filter(d => !seen.has(d.region) && seen.add(d.region))
-  if (!ok.length) return "获取油价信息失败 QAQ"
+  if (!ok.length) {
+    logger.warn(`[Huitian-daily] 油价全部获取失败: ${results[0]?.e?.message}`)
+    return "获取油价信息失败 QAQ"
+  }
 
   const main = ok.find(d => d.trend) || ok[0]
   const { trend } = main
@@ -336,7 +400,8 @@ export async function getWeekBangumi() {
 
 export async function getReportImage({ useCache = true, status } = {}) {
   const now = new Date()
-  const file = cachePath("huitian_daily", now, `_c${coverWidth()}`)
+  const mods = enabledModules("report")
+  const file = cachePath("huitian_daily", now, `_c${coverWidth()}${contentTag(mods)}`)
 
   // 命中当天完整缓存（只有全部模块成功才会写盘）直接返回，省去重复拉取
   if (useCache && fs.existsSync(file)) {
@@ -346,8 +411,7 @@ export async function getReportImage({ useCache = true, status } = {}) {
 
   // 兜底重试参数：拉不到/拉空时对单模块重试
   const rc = cfg("report")
-  const retry = rc.fetch_retry ?? 2
-  const delay = rc.fetch_retry_delay_ms ?? 3000
+  const loader = createLoader({ retry: rc.fetch_retry ?? 2, delay: rc.fetch_retry_delay_ms ?? 3000 })
 
   // 摸鱼日历本地计算（60s v3 已不提供该接口）
   let currentHoliday = ""
@@ -356,7 +420,7 @@ export async function getReportImage({ useCache = true, status } = {}) {
   let monthCn = `${numToCn(now.getMonth() + 1)}月`
   let dayCn   = `${numToCn(now.getDate())}日`
 
-  const moyuD = await fetchModule("摸鱼日历", () => getMoyuCalendar(now), retry, delay)
+  const { value: moyuD } = await loader.load("摸鱼日历", () => getMoyuCalendar(now))
 
   if (moyuD) {
     const d = moyuD
@@ -400,58 +464,52 @@ export async function getReportImage({ useCache = true, status } = {}) {
       }
     }
   }
-  const moyuOk = !!moyuD
 
-  // 各模块并发拉取，单模块失败/拉空自动重试（兜底核心）
-  const [hitokoto, biliShaped, sixShaped, itShaped, animeShaped] = await Promise.all([
-    fetchModule("一言", async () => pickHitokotoText(await api.getHitokoto()), retry, delay),
-    fetchModule("B站热点", async () => {
-      const v = await api.getBili()
-      return Array.isArray(v?.list) ? v.list.slice(0, 11).map(i => [i.show_name, i.icon]) : null
-    }, retry, delay),
-    fetchModule("60秒读世界", async () => {
+  // 各模块并发拉取，单模块失败/拉空自动重试（兜底核心）；没开的模块不拉
+  const load = async (key, label, fn, fallback) => (mods.has(key) ? (await loader.load(label, fn, fallback)).value : null)
+  const [quote, hot, sixShaped, news, animeShaped, blocks] = await Promise.all([
+    mods.has("quote") ? loadQuote(loader.load) : null,
+    load("hot", "热搜", () => api.getHot(), () => api.getHot("bili")), // 选的来源不可用时退回 B 站
+    load("six", "60秒读世界", async () => {
       const { news } = await api.get60s()
       return news.length ? news.slice(0, 11) : null
-    }, retry, delay),
-    fetchModule("IT资讯", async () => {
-      const v = await api.getIT()
-      return v?.length ? v : null
-    }, retry, delay),
-    fetchModule("动漫资讯", async () => {
+    }),
+    mods.has("news") ? loadNews(loader.load) : [],
+    load("anime", "动漫资讯", async () => {
       const { schedule } = await api.getAnimeSchedule()  // bgm 官方 → AniList 兜底
       if (!Array.isArray(schedule)) return null
       const day = schedule[jsWeekday(now)]
       if (!day?.items?.length) return null
       return day.items.slice(0, 8).map(d => [d.name_cn || d.name, chooseAnimeImage(d)])
-    }, retry, delay),
+    }),
+    loadBlocks(mods, loader.load),
   ])
 
   // 检测缺失模块，供推送层决定是否整体重生成
-  const missing = []
-  if (!moyuOk)      missing.push("摸鱼日历")
-  if (!hitokoto)    missing.push("一言")
-  if (!biliShaped)  missing.push("B站热点")
-  if (!sixShaped)   missing.push("60秒读世界")
-  if (!itShaped)    missing.push("IT资讯")
-  if (!animeShaped) missing.push("动漫资讯")
-  if (status) status.missing = missing
+  if (status) status.missing = loader.missing
 
   // 外链图（B站图标 / 番剧封面）预抓内联，避免渲染时穿代理实时加载拖垮页面
-  const [biliInlined, animeInlined] = await Promise.all([
-    inlineTupleImages(biliShaped, 1),
+  const [hotItems, animeInlined] = await Promise.all([
+    hot && inlineTupleImages(hot.items, 1),
     inlineTupleImages(animeShaped, 1),
   ])
 
   const ctx = {
+    show: Object.fromEntries([...mods].map(k => [k, true])),
+    top: blocks.filter(b => b.slot === "top"),
+    media: blocks.filter(b => b.slot === "media"),
+    blocks: blocks.filter(b => !b.slot),
+    market: blocks.filter(b => b.slot === "market"),
     data: {
       current_holiday: currentHoliday,
       next_holiday: nextHoliday,
       data_festival: dataFestival || FAIL.fest,
-      data_hitokoto: hitokoto || FAIL.hitokoto,
-      data_bili:    biliInlined  || FAIL.bili,
+      quote,
+      hot:          hot || { source: "", title: "热搜" },
+      data_hot:     hotItems || FAIL.hot,
       data_six:     sixShaped    || FAIL.six,
       data_anime:   animeInlined || FAIL.anime,
-      data_it:      itShaped     || FAIL.it,
+      news_list:    news,
       week: WeekDay.nameCn(jsWeekday(now)),
       date: fmtDate(now),
       zh_date: `${monthCn}${dayCn}`,
@@ -459,9 +517,8 @@ export async function getReportImage({ useCache = true, status } = {}) {
     },
   }
 
-  const allOk = missing.length === 0
   return render("huitian_daily", ctx, {
-    cacheFile: useCache && allOk ? file : undefined,
+    cacheFile: useCache && loader.complete() ? file : undefined,
     pageGotoParams: { waitUntil: "networkidle2", timeout: 30000 },
   })
 }

@@ -192,6 +192,8 @@ body {
   line-height: 1.6;
   color: var(--ink);
 }
+#footer-quote { white-space: pre-line; }
+#footer-quote b { color: var(--border); }
 .footer-note {
   color: var(--footer-note-color);
   font-size: 13px;

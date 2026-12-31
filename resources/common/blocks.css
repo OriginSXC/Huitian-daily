@@ -1,0 +1,77 @@
+/* 日报、摸鱼日历共用的小模块：历史上的今天 / Epic / 天气 / 金价 / 汇率 / 油价等 */
+/* 标题前的网站图标 */
+.title-icon { height: 1.15em; margin-right: 6px; border-radius: 3px; vertical-align: -.2em; }
+
+.hist-row { display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 1.5; margin: 4px 0; color: #222538; }
+.hist-row b { flex-shrink: 0; width: 44px; text-align: right; }
+.hist-row i { flex-shrink: 0; font-style: normal; font-size: 11px; line-height: 18px; padding: 0 6px; border-radius: 4px; color: #fff; }
+
+.epic-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.epic-card { min-width: 0; font-size: 12px; line-height: 1.4; color: #8a8fa3; }
+.epic-card b { display: block; margin-top: 6px; font-size: 13px; color: #222538; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.epic-cover { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #2b2c3a; }
+.epic-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.epic-cover i { position: absolute; left: 6px; top: 6px; font-style: normal; font-size: 11px; line-height: 20px; padding: 0 8px; border-radius: 4px; color: #fff; }
+.epic-cover .now { background: #22a06b; }
+.epic-cover .soon { background: #5b6ec9; }
+
+.mk-row { display: flex; justify-content: space-between; gap: 6px; font-size: 13px; line-height: 1.8; color: #222538; }
+.mk-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-row b { color: #5b6ec9; }
+.mk-note { margin-top: 4px; font-size: 11px; line-height: 1.5; color: #8a8fa3; }
+
+.wt-now { display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 1.5; color: #222538; }
+.wt-now i { font-style: normal; font-size: 34px; line-height: 1; }
+.wt-now b { font-size: 32px; line-height: 1; color: #5b6ec9; }
+.wt-now span { font-size: 12px; color: #8a8fa3; }
+.wt-alerts { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 45%; }
+.wt-alerts em { font-style: normal; font-size: 11px; line-height: 20px; padding: 0 8px; border-radius: 4px; color: #b45309; background: #fef3c7; white-space: nowrap; }
+.wt-days { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #c8cff0; text-align: center; font-size: 12px; line-height: 1.6; }
+.wt-days span { display: block; color: #8a8fa3; white-space: nowrap; overflow: hidden; }
+.wt-days i { font-style: normal; font-size: 20px; }
+.wt-days b { color: #222538; white-space: nowrap; }
+
+.air-row { display: flex; align-items: stretch; gap: 8px; text-align: center; font-size: 12px; line-height: 1.5; color: #8a8fa3; }
+.air-row > div { flex: 1; padding: 6px 0; border-radius: 8px; background: #eef0fb; }
+.air-row span, .air-row > div:not(.air-aqi) b { display: block; }
+.air-row b { font-size: 15px; color: #222538; }
+.air-row .air-aqi { flex: 1.4; display: flex; align-items: center; justify-content: center; gap: 8px; color: #fff; font-size: 13px; }
+.air-row .air-aqi b { font-size: 22px; color: #fff; }
+
+.life-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; font-size: 12px; line-height: 1.5; }
+.life-grid > div { padding: 6px 4px; border-radius: 8px; background: #eef0fb; }
+.life-grid span { display: block; color: #8a8fa3; }
+.life-grid b { color: #222538; font-size: 13px; }
+
+.db-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; text-align: center; font-size: 12px; line-height: 1.4; }
+.db-grid > div { min-width: 0; }
+.db-grid b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 5px; font-weight: normal; color: #222538; }
+.db-cover { position: relative; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: #eef0fb; }
+.db-grid.no-cover .db-cover { aspect-ratio: auto; height: 22px; } /* 封面全拉不到时收成一行，不留大片空白 */
+.db-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.db-cover i { position: absolute; left: 0; top: 0; min-width: 20px; line-height: 20px; border-radius: 0 0 8px 0; font-style: normal; font-weight: bold; color: #fff; background: #5b6ec9; }
+.db-cover em { position: absolute; right: 4px; bottom: 4px; padding: 0 6px; line-height: 18px; border-radius: 4px; font-style: normal; font-size: 11px; font-weight: bold; color: #ffd666; background: rgba(0, 0, 0, .65); }
+
+.fb-day { margin: 10px 0 4px; padding: 3px 10px; border-radius: 6px; font-size: 12px; font-weight: bold; color: #5b6ec9; background: #eef0fb; }
+.fb-day:first-child { margin-top: 0; }
+.fb-match { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 13px; line-height: 1.4; color: #222538; }
+.fb-match b { flex: 1; min-width: 0; font-weight: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fb-match .fb-home { text-align: right; }
+.fb-match img, .fb-match i { flex-shrink: 0; width: 20px; height: 20px; object-fit: contain; }
+.fb-match strong { flex-shrink: 0; min-width: 72px; white-space: nowrap; text-align: center; color: #5b6ec9; }
+.fb-match strong.vs { font-weight: normal; font-size: 11px; color: #8a8fa3; }
+.fb-time, .fb-status { flex-shrink: 0; width: 72px; font-size: 12px; color: #8a8fa3; }
+.fb-time em { margin-left: 6px; padding: 0 5px; border-radius: 4px; font-style: normal; font-size: 11px; color: #5b6ec9; background: #eef0fb; }
+.fb-status { width: auto; min-width: 40px; text-align: right; }
+
+.fb-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: center; color: #222538; }
+.fb-table th { padding: 5px 0; font-size: 12px; font-weight: normal; color: #8a8fa3; }
+.fb-table td { padding: 4px 0; border-top: 1px solid #eef0fb; }
+.fb-table td:nth-child(3), .fb-table th:nth-child(3) { text-align: left; }
+.fb-table td img { display: block; width: 22px; height: 22px; object-fit: contain; margin: auto; }
+.fb-table td i { display: inline-block; min-width: 20px; line-height: 20px; border-radius: 4px; font-style: normal; font-size: 12px; }
+.fb-table b { color: #5b6ec9; }
+.fb-tables.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.fb-tables.two .fb-table { font-size: 12px; }
+.fb-zones { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: #8a8fa3; }
+.fb-zones i { display: inline-block; width: 10px; height: 10px; margin-right: 4px; border-radius: 3px; }

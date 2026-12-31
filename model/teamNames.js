@@ -1,0 +1,14 @@
+/** 北美职业联赛的中文队名，ESPN 和各联盟官方接口只有英文；腾讯体育自带中文，不用这张表 */
+const NAMES = {
+  nba: "Atlanta Hawks:老鹰|Brooklyn Nets:篮网|Boston Celtics:凯尔特人|Charlotte Hornets:黄蜂|Chicago Bulls:公牛|Cleveland Cavaliers:骑士|Dallas Mavericks:独行侠|Denver Nuggets:掘金|Detroit Pistons:活塞|Golden State Warriors:勇士|Houston Rockets:火箭|Indiana Pacers:步行者|LA Clippers:快船|Los Angeles Lakers:湖人|Memphis Grizzlies:灰熊|Miami Heat:热火|Milwaukee Bucks:雄鹿|Minnesota Timberwolves:森林狼|New Orleans Pelicans:鹈鹕|New York Knicks:尼克斯|Oklahoma City Thunder:雷霆|Orlando Magic:魔术|Philadelphia 76ers:76人|Phoenix Suns:太阳|Portland Trail Blazers:开拓者|San Antonio Spurs:马刺|Sacramento Kings:国王|Toronto Raptors:猛龙|Utah Jazz:爵士|Washington Wizards:奇才",
+  nfl: "Arizona Cardinals:红雀|Atlanta Falcons:猎鹰|Baltimore Ravens:乌鸦|Buffalo Bills:比尔|Carolina Panthers:黑豹|Chicago Bears:熊|Cincinnati Bengals:猛虎|Cleveland Browns:布朗|Dallas Cowboys:牛仔|Denver Broncos:野马|Detroit Lions:雄狮|Green Bay Packers:包装工|Houston Texans:德州人|Indianapolis Colts:小马|Jacksonville Jaguars:美洲虎|Kansas City Chiefs:酋长|Los Angeles Chargers:闪电|Los Angeles Rams:公羊|Las Vegas Raiders:突袭者|Miami Dolphins:海豚|Minnesota Vikings:维京人|New England Patriots:爱国者|New Orleans Saints:圣徒|New York Giants:巨人|New York Jets:喷气机|Philadelphia Eagles:老鹰|Pittsburgh Steelers:钢人|Seattle Seahawks:海鹰|San Francisco 49ers:49人|Tampa Bay Buccaneers:海盗|Tennessee Titans:泰坦|Washington Commanders:指挥官",
+  mlb: "Arizona Diamondbacks:响尾蛇|Athletics:运动家|Atlanta Braves:勇士|Baltimore Orioles:金莺|Boston Red Sox:红袜|Chicago Cubs:小熊|Chicago White Sox:白袜|Cincinnati Reds:红人|Cleveland Guardians:守护者|Colorado Rockies:落基|Detroit Tigers:老虎|Houston Astros:太空人|Kansas City Royals:皇家|Los Angeles Angels:天使|Los Angeles Dodgers:道奇|Miami Marlins:马林鱼|Milwaukee Brewers:酿酒人|Minnesota Twins:双城|New York Mets:大都会|New York Yankees:洋基|Philadelphia Phillies:费城人|Pittsburgh Pirates:海盗|San Diego Padres:教士|Seattle Mariners:水手|San Francisco Giants:巨人|St. Louis Cardinals:红雀|Tampa Bay Rays:光芒|Texas Rangers:游骑兵|Toronto Blue Jays:蓝鸟|Washington Nationals:国民",
+  nhl: "Anaheim Ducks:小鸭|Boston Bruins:棕熊|Buffalo Sabres:军刀|Carolina Hurricanes:飓风|Columbus Blue Jackets:蓝衣|Calgary Flames:火焰|Chicago Blackhawks:黑鹰|Colorado Avalanche:雪崩|Dallas Stars:星|Detroit Red Wings:红翼|Edmonton Oilers:油人|Florida Panthers:美洲豹|Los Angeles Kings:国王|Minnesota Wild:荒野|Montreal Canadiens:加拿大人|Montréal Canadiens:加拿大人|New Jersey Devils:魔鬼|Nashville Predators:掠夺者|New York Islanders:岛人|New York Rangers:游骑兵|Ottawa Senators:参议员|Philadelphia Flyers:飞人|Pittsburgh Penguins:企鹅|Seattle Kraken:海怪|San Jose Sharks:鲨鱼|St. Louis Blues:蓝调|Tampa Bay Lightning:闪电|Toronto Maple Leafs:枫叶|Utah Mammoth:猛犸象|Vancouver Canucks:加人|Vegas Golden Knights:金骑士|Winnipeg Jets:喷气机|Washington Capitals:首都人",
+}
+const tables = {}
+
+/** 英文队名 → 中文，没收录的（如新扩军球队）返回原名 */
+export function teamName(league, name) {
+  tables[league] ??= new Map((NAMES[league] || "").split("|").map(x => x.split(":")))
+  return tables[league].get(name) || name
+}

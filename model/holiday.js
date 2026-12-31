@@ -62,7 +62,8 @@ async function fetchRemote({ url, parse }) {
   }
 }
 
-async function loadTable() {
+/** 放假表 { holidays, workdays }，键为 YYYY-MM-DD；每天联网更新一次 */
+export async function loadTable() {
   if (!table) table = JSON.parse(fs.readFileSync(BUNDLED, "utf8"))
   if (Date.now() < nextFetch) return table
   nextFetch = Date.now() + TTL_FAIL

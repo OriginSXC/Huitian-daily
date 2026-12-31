@@ -99,7 +99,8 @@ export async function render(name, data = {}, opts = {}) {
 const COVER_WIDTHS = [150, 200, 400]
 const COVER_DEFAULT = 400
 
-/** 番剧封面宽度（render.cover_width）：bgm 只提供固定几档，填了别的取不小于它的最近一档 */
+/** 封面清晰度（render.cover_width）：150 / 200 / 400 三档，番剧就是原图宽度，其它网站见 blocks.js 的 coverUrls。
+ * bgm 只提供固定几档，填了别的取不小于它的最近一档 */
 export function coverWidth() {
   const n = Number(cfg("render").cover_width ?? COVER_DEFAULT)
   if (!Number.isFinite(n) || n <= 0) return COVER_DEFAULT

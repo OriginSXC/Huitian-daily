@@ -148,6 +148,10 @@ body { margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
 .moyu-border { width: 38%; padding: 22px 14px 14px; }
 .bili-border { flex: 1;    padding: 22px 14px 14px 26px; font-size: 13px; }
 
+/* 只开其中一个时占满整行 */
+.moyu-border:only-child { width: 100%; }
+.moyu-border:only-child .moyu-title, .bili-border:only-child .moyu-title { left: -3px !important; }
+
 /* 浮于卡片顶部的胶囊标题 */
 .moyu-title {
   border: var(--accent-soft) 2px solid;
@@ -165,7 +169,7 @@ body { margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
   z-index: 2;
   white-space: nowrap;
 }
-.title-img { height: 14px; width: 14px; margin-right: 6px; }
+.title-img { height: 16px; width: 16px; margin-right: 6px; border-radius: 3px; object-fit: contain; }
 
 .moyu-inner {
   display: flex;
@@ -199,6 +203,14 @@ body { margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
   line-height: 1.3;
   color: var(--ink);
 }
+.bili-text span {                        /* 知乎的标题很长，最多两行 */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.hot-rank { flex-shrink: 0; width: 18px; margin-right: 6px; text-align: center; color: var(--accent); }
+.bili-text:nth-of-type(-n+3) .hot-rank { color: #e0574f; }
 .bili-icon {
   height: 16px;
   width: auto;
@@ -208,7 +220,7 @@ body { margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
 }
 
 /* ============ 番剧/60s/IT/一言 ============ */
-.two-border, .three-border, .four-border, .five-border {
+.two-border, .three-border, .four-border, .five-border, .extra-border {
   border: var(--accent-soft) 2px solid;
   border-radius: 14px;
   position: relative;                  /* 不能有 overflow:hidden，会切掉悬浮标题 */
@@ -219,7 +231,7 @@ body { margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
   width: 100%;                         /* 充满 .main 内容区 */
   margin: 36px 0 0;
 }
-.three-border, .four-border { font-size: 14px; }
+.three-border, .four-border, .extra-border { font-size: 14px; }
 .five-border {
   font-size: 17px;
   color: var(--accent);
@@ -262,4 +274,10 @@ li { color: var(--ink); margin: 4px 0; line-height: 1.55; }
 }
 .full-show-text { line-height: 1.55; margin: 5px 0; }
 
-.hitokoto-text { margin: 6px 0 2px; line-height: 1.55; }
+.hitokoto-text { margin: 6px 0 2px; line-height: 1.55; white-space: pre-line; }
+
+/* ============ 万年历 / 历史 / Epic / 行情 ============ */
+.market-row { display: flex; align-items: stretch; gap: 10px; }
+.market-row .extra-border { flex: 1; min-width: 0; }
+.extra-border { padding: 22px 14px 14px; color: var(--ink); }
+.extra-border .cal-mark { right: 2px; }      /* 格子比摸鱼日历窄，角标靠边免得压住数字 */

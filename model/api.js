@@ -1,44 +1,25 @@
-import fs from "node:fs"
-import path from "node:path"
-import { fileURLToPath } from "node:url"
-import fetch from "node-fetch"
-import { OtherApi } from "./constants.js"
+import { DOUBAN_LISTS, HOT_SHOWS, HOT_SOURCES, OtherApi } from "./constants.js"
 import { get as cfg } from "./config.js"
+import { ModuleError } from "./errors.js"
+import { fetchImageDataURI, getJson, getText, UA } from "./http.js"
+import { sixGet } from "./six.js"
+import { aiNews, doubanCollection, epicOfficial, firstOf, goldSina, goldSite, hackerNews, historyBaike, hotDirect, quoteFile, sinaSports, sixtyStatic, zhibo8 } from "./sources.js"
 import { VERSION } from "./version.js"
-
-const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
-  "(KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
 
 // bgm.tv 要求非浏览器客户端用「应用名/版本 (项目主页)」标识 UA，并会封禁浏览器/请求库默认 UA。
 // https://github.com/bangumi/api 见 README 的 User-Agent 约定。
 const BGM_UA = `OriginSXC/Huitian-daily/${VERSION} (https://github.com/OriginSXC/Huitian-daily)`
 
-function apiCfg() { return cfg("api") }
-
-const SIX_DEFAULT = "https://60s.b23.run"
-const FUEL_REGIONS = path.join(path.dirname(fileURLToPath(import.meta.url)), "../resources/oil/regions.json")
-const LEGACY_TTL = 6 * 3600e3
-const legacyUntil = new Map() // 只支持 v2 的旧实例 → 到期时间，期内不再先试 v3
-
-/**
- * 请求 60s 接口：优先 v3（直接返回业务数据），实例还没升级时退回 v2（{ code, message, data } 包装）。
- * v2 官方 2027-07-01 停服，仅为兼容用户自填的旧实例；两版字段名不同，由调用方归一成 v3 的写法。
- */
-async function sixGet(v3Path, v2Path) {
-  const base = (apiCfg().six_base || SIX_DEFAULT).replace(/\/+$/, "")
-  if (!(legacyUntil.get(base) > Date.now())) {
-    try {
-      return await getJson(`${base}/v3/${v3Path}`)
-    } catch (e) {
-      if (e.status !== 404) throw e
-    }
-  }
-  const j = await getJson(`${base}/v2/${v2Path}`)
-  // v2 出错时也可能是 HTTP 200，要看 code
-  if (j?.code !== 200) throw new Error(`${j?.message || "返回异常"} ${base}/v2/${v2Path}`)
-  legacyUntil.set(base, Date.now() + LEGACY_TTL)
-  return j.data
+const NEWS_MAX = 11
+const HOT_MAX = 10
+const QUOTE_MAX = 160
+// 60s 的趣味文案；v3 统一是 text，后面的字段是 v2 的
+const QUOTES = {
+  duanzi: { title: "今日段子", path: "duanzi", pick: d => d?.text ?? d?.duanzi },
+  luck:   { title: "今日运势", path: "luck", pick: d => d?.text ?? (d?.luck_desc && `${d.luck_desc}: ${d.luck_tip}`) },
+  kfc:    { title: "疯狂星期四", path: "kfc", pick: d => d?.text ?? d?.kfc },
+  answer: { title: "答案之书", path: "answer", pick: d => d?.answer },
+  fabing: { title: "发病文学", path: "fabing", pick: d => d?.text ?? d?.saying },
 }
 
 // AniList 兜底用：airingAt 是绝对秒级时间戳，统一按 CST(UTC+8) 折算“放送在星期几/哪天”
@@ -50,143 +31,26 @@ function cstParts(sec) {
 function weekdayMon0(sec) { const w = cstParts(sec).w; return w === 0 ? 6 : w - 1 } // 周一=0..周日=6
 function ymdFromSec(sec) { const p = cstParts(sec); return `${p.y}-${String(p.m).padStart(2, "0")}-${String(p.d).padStart(2, "0")}` }
 
-async function getJson(url, opts = {}) {
-  const ctl = new AbortController()
-  const timer = setTimeout(() => ctl.abort(), opts.timeout ?? apiCfg().timeout_ms ?? 15_000)
-  try {
-    const res = await fetch(url, { ...opts, signal: ctl.signal })
-    if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status} ${url}`), { status: res.status })
-    return await res.json()
-  } finally {
-    clearTimeout(timer)
-  }
-}
+const newsTitles = list => (Array.isArray(list) ? list : []).map(n => n?.title?.trim()).filter(Boolean)
 
-async function getText(url, opts = {}) {
-  const ctl = new AbortController()
-  const timer = setTimeout(() => ctl.abort(), opts.timeout ?? apiCfg().timeout_ms ?? 15_000)
-  try {
-    const res = await fetch(url, { ...opts, signal: ctl.signal })
-    if (!res.ok) throw new Error(`HTTP ${res.status} ${url}`)
-    return await res.text()
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
-// 油价备用源：东方财富数据中心（省级，随国内成品油调价更新）。60s 的油价来自单一网站，它宕机时所有实例都查不到
-const FUEL_BACKUP_TTL = 3600e3
-let fuelBackup = null // { at, promise: Map<省份, 归一后的油价> }
-
-function loadFuelBackup() {
-  if (fuelBackup && Date.now() - fuelBackup.at < FUEL_BACKUP_TTL) return fuelBackup.promise
-  const promise = (async () => {
-    // 按日期倒序取最近几次调价，每个省留最新一条（调价当天各省可能不是同时更新）
-    const j = await getJson(`${OtherApi.fuelBackup}&sortColumns=DIM_DATE,CITYNAME&sortTypes=-1,1&pageSize=100&pageNumber=1`)
-    const map = new Map()
-    for (const r of j?.result?.data || []) {
-      if (map.has(r.CITYNAME)) continue
-      const items = [["92#汽油", r.V92], ["95#汽油", r.V95], ["0#柴油", r.V0]]
-        .filter(([, v]) => Number(v) > 0)
-        .map(([name, v]) => ({ name, price: Number(Number(v).toFixed(2)) }))
-      if (!items.length) continue
-      const date = String(r.DIM_DATE || "").slice(0, 10)
-      const diff = Number(r.ZDE92) || 0
-      map.set(r.CITYNAME, {
-        region: r.CITYNAME,
-        trend: null,
-        note: `最近一次调价：${date}，92#汽油每升${diff ? `${diff > 0 ? "上调" : "下调"} ${Math.abs(diff).toFixed(2)} 元` : "价格未变"}`,
-        items,
-        updated: `${date} 调价 · 数据：东方财富`,
-      })
-    }
-    if (!map.size) throw new Error("油价备用源返回空")
-    return map
-  })()
-  fuelBackup = { at: Date.now(), promise }
-  promise.catch(() => { if (fuelBackup?.promise === promise) fuelBackup = null }) // 失败不缓存
-  return promise
-}
-
-let fuelRegions = null
-/** 地名 → 所属省份（备用源只有省级价格）。匹配规则同 60s：按结尾匹配，取最短的那个 */
-function provinceOf(name) {
-  fuelRegions ??= Object.entries(JSON.parse(fs.readFileSync(FUEL_REGIONS, "utf8")))
-  for (const key of [name, name.replace(/((壮族|回族|维吾尔)?自治区|自治州|地区|[省市区县])$/, "")]) {
-    if (key.length < 2) continue
-    let best = null
-    for (const [province, subs] of fuelRegions) {
-      if (province === key) return province
-      for (const sub of subs ? subs.split(" ") : []) {
-        const full = province + sub
-        if (full.endsWith(key) && (!best || full.length < best.len)) best = { province, len: full.length }
-      }
-    }
-    if (best) return best.province
-  }
-  return null
+/** 一言接口的返回 → 「句子 ---作者【出处】」 */
+export function hitokotoText(j) {
+  if (!j?.hitokoto) return null
+  const from = `${j.from_who || ""}${j.from ? `【${j.from}】` : ""}`
+  return from ? `${j.hitokoto} ---${from}` : j.hitokoto
 }
 
 export const api = {
-  /**
-   * 抓取远程图片并转成 base64 data URI，失败/超时返回空串。
-   * 渲染前用它把外链图内联进模板，避免 Chromium 穿代理实时加载外链图
-   * 导致 networkidle 一直不触发、goto 超时（整张日报作废）。
-   * 非 http(s) 值原样返回（本地路径/已是 data URI 时不动它）。
-   * 传数组则依次尝试，取第一张抓成功的（如高清封面失败退回小图）。
-   */
-  async fetchImageDataURI(url, timeout) {
-    if (Array.isArray(url)) {
-      for (const u of url) {
-        const got = await this.fetchImageDataURI(u, timeout)
-        if (got) return got
-      }
-      return ""
-    }
-    if (typeof url !== "string" || !/^https?:\/\//i.test(url)) {
-      return typeof url === "string" ? url : ""
-    }
-    const ctl = new AbortController()
-    const timer = setTimeout(() => ctl.abort(), timeout ?? apiCfg().image_timeout_ms ?? 8_000)
-    try {
-      const res = await fetch(url, {
-        signal: ctl.signal,
-        headers: { "User-Agent": UA, Referer: "https://www.bilibili.com/" },
-      })
-      if (!res.ok) return ""
-      const ct = (res.headers.get("content-type") || "image/png").split(";")[0].trim()
-      const buf = Buffer.from(await res.arrayBuffer())
-      return `data:${ct};base64,${buf.toString("base64")}`
-    } catch {
-      return ""
-    } finally {
-      clearTimeout(timer)
-    }
-  },
+  fetchImageDataURI,
   /** 60s 读世界：{ date, image, news: string[] } */
   async get60s() {
-    const d = await sixGet("60s", "60s")
+    const d = await firstOf("60秒读世界", [["60s", () => sixGet("60s", "60s")], ["静态镜像", sixtyStatic]])
     // v3 的新闻条目可能带链接（{ title, url }），统一成纯文本
     return { ...d, news: (d?.news || []).map(n => (typeof n === "string" ? n : n?.title)).filter(Boolean) }
   },
-  /** 油价：60s 接口优先（精确到市县），失败或没有价格时用备用源的省级价格 */
-  async getFuelPrice(region = "昆山") {
-    const q = encodeURIComponent(region)
-    let err
-    try {
-      const d = await sixGet(`fuel-price?location=${q}`, `fuel-price?region=${q}`)
-      if (d?.items?.some(it => Number(it.price) > 0)) return d
-      err = new Error("60s 油价返回空")
-    } catch (e) { err = e }
-    const province = provinceOf(region)
-    const backup = province && (await loadFuelBackup()).get(province)
-    if (!backup) throw err
-    logger.debug?.(`[Huitian-daily] 油价 ${region} 改用备用源(${province}): ${err.message}`)
-    return backup
-  },
   /** Epic 免费游戏 */
   async getEpicFree() {
-    const list = await sixGet("epic", "epic")
+    const list = await firstOf("Epic", [["60s", () => sixGet("epic", "epic")], ["Epic 官方接口", epicOfficial]])
     const now = Date.now()
     return (Array.isArray(list) ? list : []).map(g => {
       const startAt = g.freeStartAt ?? g.free_start_at
@@ -206,11 +70,19 @@ export const api = {
   },
   /** 历史上的今天 */
   async getTodayInHistory() {
-    const d = await sixGet("history", "today-in-history")
+    const d = await firstOf("历史上的今天", [
+      ["60s", async () => { const r = await sixGet("history", "today-in-history"); return r?.items?.length ? r : null }],
+      ["百度百科", historyBaike],
+    ])
     return d && { ...d, items: d.items?.map(it => ({ ...it, type: it.type ?? it.event_type })) }
   },
   /** 一言 */
-  async getHitokoto()    { return getJson(OtherApi.hitokoto) },
+  async getHitokoto() {
+    return firstOf("一言", [
+      ["hitokoto.cn", async () => { const j = await getJson(OtherApi.hitokoto, { timeout: 8000 }); return j?.hitokoto ? j : null }],
+      ["60s", async () => { const j = await sixGet("hitokoto", "hitokoto"); const t = j?.text ?? j?.hitokoto; return t ? { hitokoto: t } : null }],
+    ])
+  },
   /** B 站热搜（直连官方接口，需 UA/Referer/Origin） */
   async getBili() {
     return getJson(OtherApi.biliHot, {
@@ -223,27 +95,132 @@ export const api = {
       },
     })
   },
-  /** IT 之家 RSS：返回前 11 条标题 */
-  async getIT() {
-    const xml = await getText(OtherApi.it)
-    let titles = []
-    try {
-      const { load } = await import("cheerio")
-      const $ = load(xml, { xmlMode: true })
-      $("channel > item > title").each((_, el) => {
-        const t = $(el).text().trim()
-        if (t) titles.push(t)
-      })
-    } catch {
-      const re = /<item>[\s\S]*?<title>([\s\S]*?)<\/title>/g
-      let m
-      while ((m = re.exec(xml))) {
-        let t = m[1].trim()
-        t = t.replace(/^<!\[CDATA\[/, "").replace(/\]\]>$/, "")
-        if (t) titles.push(t)
-      }
+  /** 解析 RSS / Atom，返回 { title: 频道名, items: 标题[] } */
+  async getFeed(url) {
+    const { load } = await import("cheerio")
+    const $ = load(await getText(url, { headers: { "User-Agent": BGM_UA } }), { xmlMode: true })
+    const items = $("item > title, entry > title").map((_, el) => $(el).text().trim()).get().filter(Boolean)
+    return { title: $("channel > title, feed > title").first().text().trim(), items }
+  },
+  /** IT 之家：先读它的 RSS，读不到用 60s 的 it-news（内容相同） */
+  async getItNews() {
+    const items = await firstOf("IT 之家", [
+      ["RSS", async () => (await this.getFeed(OtherApi.it)).items],
+      ["60s", async () => newsTitles(await sixGet("it-news", "it-news"))],
+    ])
+    return items && { title: "IT资讯", icon: "ithome", items: items.slice(0, NEWS_MAX) }
+  },
+  /**
+   * 日报「资讯」模块
+   * @param source  见 modules.js 的 NEWS_SOURCES，认不出的按 IT 之家
+   * @returns {{title: string, icon?: string, emoji?: string, items: string[]}|null}
+   */
+  async getNews(source) {
+    const rssUrl = cfg("news").rss_url
+    let news
+    if (source === "ai") {
+      // 不加 all 只给昨天的，周末和节假日常常是空的
+      const list = await firstOf("AI资讯", [["60s", async () => (await sixGet("ai-news?all=true", "ai-news?all=1"))?.news], ["AI 工具集", aiNews]])
+      news = { title: "AI资讯", items: newsTitles(list) }
+    } else if (source === "hackernews") {
+      const path = `hacker-news/top?limit=${NEWS_MAX}`
+      const list = await firstOf("Hacker News", [["60s", () => sixGet(path, path)], ["官方接口", () => hackerNews(NEWS_MAX)]])
+      news = { title: "Hacker News", icon: "hackernews", items: newsTitles(list) }
+    } else if (source === "sports") {
+      const list = await firstOf("体育新闻", [["直播吧", () => zhibo8()], ["中新网", async () => (await this.getFeed("https://www.chinanews.com.cn/rss/sports.xml")).items.map(title => ({ title }))]])
+      news = { title: "体育新闻", emoji: "🏅", items: newsTitles(list) }
+    } else if (source === "football") {
+      const list = await firstOf("足球新闻", [["直播吧", () => zhibo8("zuqiu")], ["新浪体育", () => sinaSports(572)]])
+      news = { title: "足球新闻", emoji: "⚽", items: newsTitles(list) }
+    } else if (source === "basketball") {
+      const list = await firstOf("篮球新闻", [["直播吧", () => zhibo8("nba")], ["新浪体育", () => sinaSports(571)]])
+      news = { title: "篮球新闻", emoji: "🏀", items: newsTitles(list) }
+    } else if (source === "rss") {
+      if (!/^https?:\/\//i.test(rssUrl || "")) throw new ModuleError("没有填写 news.rss_url")
+      const d = await this.getFeed(rssUrl)
+      news = { title: d.title.slice(0, 16) || "RSS资讯", items: d.items }
+    } else {
+      return this.getItNews()
     }
-    return titles.slice(0, 11)
+    return news.items.length ? { ...news, items: news.items.slice(0, NEWS_MAX) } : null
+  },
+  /**
+   * 「今日一言」模块：从 quote.sources 里随机挑一种（都认不出时按一言）
+   * @returns {{title: string, text: string}|null}
+   */
+  async getQuote() {
+    const list = (cfg("quote").sources || []).filter(k => k === "hitokoto" || QUOTES[k])
+    const type = list[Math.floor(Math.random() * list.length)]
+    const { title, path, pick } = QUOTES[type] || {}
+    if (!title) return this.getHitokotoQuote()
+    // KFC、发病文学偶尔有几百字的，多抽几次挑短的，免得把图撑得太长
+    let text = ""
+    for (let i = 0; i < 4 && (!text || text.length > QUOTE_MAX); i++) {
+      const d = await firstOf(title, [["60s", () => sixGet(path, path)], ["数据文件", () => quoteFile(type)]])
+      text = String(pick(d) || "").replace(/\n\s*\n+/g, "\n").trim()
+    }
+    return text ? { title, text: text.length > QUOTE_MAX ? `${text.slice(0, QUOTE_MAX)}…` : text } : null
+  },
+  async getHitokotoQuote() {
+    const text = hitokotoText(await this.getHitokoto())
+    return text && { title: "今日一言", text: `"${text}"` }
+  },
+  /**
+   * 日报「热搜」模块
+   * @param source  见 HOT_SOURCES，默认按配置 hot.source（认不出的按 B 站）
+   * @returns {{source: string, title: string, items: [string, string?][]}|null}  items 为 [标题, 角标图]，只有 B 站有角标
+   */
+  async getHot(source = cfg("hot").source) {
+    if (!HOT_SOURCES[source]) source = "bili"
+    const { name, v3, v2 } = HOT_SOURCES[source]
+    const six = ["60s", async () => newsTitles(await sixGet(v3, v2)).map(t => [t])]
+    const own = source === "bili"
+      ? ["官方接口", async () => ((await this.getBili())?.list || []).map(x => [x.show_name, x.icon])]
+      : ["官方接口", async () => (await hotDirect(source)).map(t => [t])]
+    // B 站官方接口带「热」「新」角标，优先用；其它平台两边内容一样，先走 60s
+    const items = (await firstOf(name, source === "bili" ? [own, six] : [six, own])) || []
+    return items.length ? { source, title: name, items: items.slice(0, HOT_MAX) } : null
+  },
+  /**
+   * 今日热剧 / 今日综艺
+   * @param kind  drama / variety
+   * @returns {{source: string, items: {title, rating, cover}[]}|null}
+   */
+  async getHotShows(kind) {
+    return firstOf(kind === "drama" ? "今日热剧" : "今日综艺", HOT_SHOWS[kind].map(({ source, collection, v3, v2 }) => [source, async () => {
+      const list = collection ? await doubanCollection(collection) : await sixGet(v3, v2)
+      const items = (Array.isArray(list) ? list : []).filter(x => x?.title)
+      return items.length ? { source, items } : null
+    }]))
+  },
+  /** 豆瓣一周口碑榜，已按名次排好；list 见 DOUBAN_LISTS */
+  async getDoubanWeekly(list) {
+    const { v3, v2, collection } = DOUBAN_LISTS[list]
+    return (await firstOf("豆瓣一周口碑榜", [["60s", () => sixGet(v3, v2)], ["豆瓣", () => doubanCollection(collection)]])) || []
+  },
+  /** 金价，字段统一成 { metals: [{ name, price }], stores: [{ brand, price }] } */
+  async getGoldPrice() {
+    return firstOf("金价", [["60s", async () => {
+      const d = await sixGet("gold-price", "gold-price")
+      const metals = (d?.metals || []).map(m => ({ name: m.name, price: m.todayPrice ?? m.today_price }))
+      const price = name => Number(metals.find(m => m.name.startsWith(name))?.price)
+      // 旧版实例的金价字段是错位的；用国际金价反推美元汇率，离谱就换来源（1 盎司 = 31.1035 克）
+      const [cn, intl] = [price("黄金价格"), price("伦敦金")]
+      const usd = (cn * 31.1035) / intl
+      if (usd < 5 || usd > 10) throw new Error(`数据异常，国内 ${cn}，国际 ${intl}`)
+      return { metals, stores: (d.stores || []).map(m => ({ brand: m.brand, price: m.price ?? parseFloat(m.formatted) })) }
+    }], ["金价查询网", goldSite], ["新浪行情", goldSina]])
+  },
+  /** 1 人民币兑各币种，如 { USD: 0.1498 }；60s 不可用时直接查它的来源 */
+  async getExchangeRates() {
+    return firstOf("汇率", [
+      ["60s", async () => {
+        const d = await sixGet("exchange-rate?base=CNY", "exchange-rate?currency=CNY")
+        const rates = Object.fromEntries((d?.rates || []).map(r => [r.currency, r.rate]))
+        return rates.USD > 0 ? rates : null
+      }],
+      ["open.er-api.com", async () => (await getJson(OtherApi.rate))?.rates],
+    ])
   },
   /** Bangumi 番剧日程（bgm.tv 用合规应用 UA，浏览器 UA 会被禁；今日 502 是其源站故障非 UA 问题） */
   async getAnime() {
