@@ -64,11 +64,13 @@
 
 ## 定时任务（默认值，可在 `config.yaml` 或锅巴面板改）
 
-- 每天 `08:40` 回天日报（到点后随机延后 0~50 秒）
-- 每天 `10:00` 摸鱼日历（随机延后 0~50 秒）
+- 每天 `08:40` 回天日报
+- 每天 `10:00` 摸鱼日历
 - 每天 `00:05` 今日番剧
 - 每天 `18:00` 今天更新的热剧、`18:05` 今天更新的综艺，当天没有更新就不推（**默认关闭**，要用先打开 `drama.isAutoPush` / `variety.isAutoPush`）
 - 每周日 `03:00` 清理 bangumi / epic 渲染缓存
+
+以上推送到点后都会随机延后 0~50 秒，免得很多机器人同时请求接口；用各自的 `jitter` 调整，填 0 关闭。
 
 只会推送到 `config.yaml` 中对应模块 `groupList` 里的群——默认空，**需要群管在群里发 `#日报推送开启` 主动加入**（或在锅巴面板里填）。
 
@@ -185,19 +187,19 @@ market:
 # 每日番剧推送
 bangumi:
   cron: '0 5 0 * * *'
-  jitter: 0
+  jitter: 50
   isAutoPush: true
   groupList: ['123456789']
 
 # 热剧 / 综艺更新推送：推今天更新的，当天没有就不推；默认关闭
 drama:
   cron: '0 0 18 * * *'
-  jitter: 0
+  jitter: 50
   isAutoPush: false
   groupList: []
 variety:
   cron: '0 5 18 * * *'
-  jitter: 0
+  jitter: 50
   isAutoPush: false
   groupList: []
 
