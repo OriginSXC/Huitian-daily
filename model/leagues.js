@@ -335,6 +335,10 @@ function sourcesOf(key, own, juhe) {
   const list = own.filter(([id]) => lg[id]).map(([, label, fn]) => [label, () => fn(lg, key)])
   if (lg.juhe && juheKey("football")) list.push(["聚合数据", () => juhe(key)])
   if (!list.length) throw new ModuleError(`${lg.name}只有聚合数据能查到，要先在锅巴填写「聚合数据·足球 Key」`)
+  if (lg.juhe && list.length === 1) { // 没有别的来源可换，把原因告诉用户
+    const [[label, fn]] = list
+    return [[label, () => fn().catch(e => { throw new ModuleError(`${lg.name}查询失败：${e.reason || "聚合数据暂时查不了"}`) })]]
+  }
   return list
 }
 
