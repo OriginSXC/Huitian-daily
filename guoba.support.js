@@ -64,8 +64,8 @@ const modules = (app, label) => ({
 })
 
 /** 一个推送频道的四项设置 */
-const push = (app, when) => [
-  sw(`${app}.isAutoPush`, "定时推送", "总开关，关掉后所有群都不推；开着时只推给下面的群。不影响手动发指令"),
+const push = (app, when, note = "") => [
+  sw(`${app}.isAutoPush`, "定时推送", [note, "总开关，关掉后所有群都不推；开着时只推给下面的群。不影响手动发指令"].filter(Boolean).join("。")),
   cron(`${app}.cron`, "推送时间", when),
   num(`${app}.jitter`, "随机延迟(秒)", "到点后再随机等待 0~N 秒，0 关闭", { max: 3600 }),
   groups(`${app}.groupList`, "推送群"),
@@ -149,7 +149,7 @@ const SCHEMAS = [
 
   group("摸鱼日历"),
   ...push("moyu", "默认每天 10:00"),
-  divider("模块（和日报分开设置，没改过的跟日报一样）"),
+  divider("模块"),
   modules("moyu", "显示哪些模块"),
   ...blockFields({ quote: "moyu.content.quote", douban: "moyu.content.douban", leagues: "moyu.content.leagues", city: "moyu.content.city", currencies: "moyu.content.currencies" }),
 
@@ -158,10 +158,10 @@ const SCHEMAS = [
   num("bangumi.min_watching", "最低在看人数", "番组计划上「在看」达到这么多人的才列出，日番、国漫一样；开播两周内的新番不受限制。填 0 全部列出", { max: 100000 }),
 
   group("热剧和综艺"),
-  divider("热剧（推今天更新的，没有就不推）"),
-  ...push("drama", "默认每天 18:00"),
-  divider("综艺（推今天更新的，没有就不推）"),
-  ...push("variety", "默认每天 18:05"),
+  divider("热剧"),
+  ...push("drama", "默认每天 18:00", "只推今天更新的，没有就不推"),
+  divider("综艺"),
+  ...push("variety", "默认每天 18:05", "只推今天更新的，没有就不推"),
   {
     field: "variety.regions",
     label: "综艺地区",
@@ -193,7 +193,7 @@ const SCHEMAS = [
   cron("cleanup.cron", "清理时间", "默认每周日 03:00"),
 
   group("接口和 Key"),
-  divider("可选的 Key，不填也能正常使用"),
+  divider("可选的 Key"),
   {
     field: "api.tmdb_key",
     label: "TMDB Key",
