@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="{{_base}}" />
+    <title>摸鱼日历 · 配图菜单</title>
+    <link rel="stylesheet" href="main.css" />
+    <link rel="stylesheet" href="../common/created-by.css" />
+    <style>#container { transform: scale({{_scale}}); transform-origin: 0 0; }</style>
+  </head>
+  <body>
+    <div class="page" id="container">
+      <div class="hero">
+        <div class="hero-text">
+          <div class="title">摸鱼日历 · 配图菜单</div>
+          <div class="subtitle">挑一套喜欢的画风，陪你一起摸鱼</div>
+        </div>
+        <div class="current">当前默认<br /><b>{{current_label}}</b></div>
+      </div>
+
+      <div class="grid">
+        {{each styles s}}
+        <div class="card{{if s.active}} active{{/if}}">
+          <div class="card-head">
+            <span class="no">{{s.no}}</span>
+            <span class="label">{{s.label}}</span>
+            {{if s.active}}<span class="badge">当前使用</span>{{/if}}
+          </div>
+          <div class="desc">{{s.desc}}</div>
+          <div class="samples">
+            {{each s.samples url}}<img src="{{url}}" alt="{{s.label}}" />{{/each}}
+          </div>
+          <div class="key">#摸鱼日历 {{s.key}}</div>
+        </div>
+        {{/each}}
+      </div>
+
+      <div class="tips">
+        <div class="tip-row"><span class="k">直接出图</span><span>发 <code>#摸鱼日历</code>，按当前默认画风生成</span></div>
+        <div class="tip-row"><span class="k">临时指定</span><span>发 <code>#摸鱼日历 deepseek</code>（claude / all / classic，或编号 1~4），只影响这一次</span></div>
+        <div class="tip-row"><span class="k">换默认画风</span><span>主人发 <code>#摸鱼日历 换 deepseek</code>，或到锅巴面板 →「摸鱼日历」→「配图画风」修改</span></div>
+      </div>
+
+      <div class="footer">
+        <div class="created-by">Created By {{_created.botName}}<span class="version">{{_created.botVersion}}</span> &amp; {{_created.pluginName}}<span class="version">{{_created.pluginVersion}}</span></div>
+      </div>
+    </div>
+  </body>
+</html>

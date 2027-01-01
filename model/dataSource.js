@@ -5,7 +5,7 @@ import { render, cachePath, coverWidth } from "./render.js"
 import { get as cfg } from "./config.js"
 import { upcomingFestivals } from "./festival.js"
 import { getDayPlan, getMoyuCalendar } from "./holiday.js"
-import { moyuCopy } from "./moyuText.js"
+import { moyuCopy, currentMoyuStyle, normalizeMoyuStyle, MOYU_STYLES } from "./moyuText.js"
 import { getFuelPrice } from "./fuel.js"
 import { calendarHtml } from "./calendar.js"
 import { createLoader } from "./loader.js"
@@ -141,18 +141,19 @@ const MOYU_BUDGET = 20_000
 /** 提醒旁边的配图：轮到联网的摸鱼图而又取不到时，用自带的顶上 */
 const moyuSideImg = async copy => (copy.imgOnline && (await api.fetchImageDataURI(MoyuData.randomFishImg()))) || copy.img
 
-export async function getMoyuImage() {
+export async function getMoyuImage({ style: wanted } = {}) {
   const now = new Date()
+  const style = normalizeMoyuStyle(wanted ?? currentMoyuStyle())
   const mods = enabledModules("moyu")
   const settings = settingsFor("moyu")
-  const file = cachePath("moyu", now, contentTag(mods, settings))
+  const file = cachePath("moyu", now, `_${style}${contentTag(mods, settings)}`)
   if (fs.existsSync(file)) return segment.image(fs.readFileSync(file))
 
   // 这里没拉到就少一块照常出图，不值得让人久等：最多重试一次，单块最多等 MOYU_BUDGET
   const { fetch_retry: retry = 2, fetch_retry_delay_ms: delay = 3000 } = cfg("report")
   const loader = createLoader({ retry: Math.min(retry, 1), delay, budget: MOYU_BUDGET })
   const fishIndex = Math.floor(Math.random() * 100) + 1
-  const copy = moyuCopy(await getDayPlan(now), now)
+  const copy = moyuCopy(await getDayPlan(now), now, style)
   // 外链图预抓内联，规避 Chromium 冷启动穿代理拉图导致的 networkidle 超时
   const [topGifUrl, fishImgUrl, blocks, quote] = await Promise.all([
     api.fetchImageDataURI(MoyuData.topGifUrl),
@@ -182,6 +183,21 @@ export async function getMoyuImage() {
   return render("moyu", ctx, {
     cacheFile: loader.complete() ? file : undefined, // 不完整就不缓存，下次再试
     pageGotoParams: { waitUntil: "networkidle2", timeout: 30000 },
+  })
+}
+
+/** 摸鱼日历配图菜单：列出各画风、示例图和切换方式 */
+export async function getMoyuMenuImage() {
+  const current = currentMoyuStyle()
+  const styles = MOYU_STYLES.map((s, i) => ({
+    ...s,
+    no: i + 1,
+    active: s.key === current,
+    samples: s.samples.map(p => `../moyu/${p}.svg`),
+  }))
+  return render("moyu-menu", {
+    styles,
+    current_label: styles.find(s => s.active)?.label || "",
   })
 }
 

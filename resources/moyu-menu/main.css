@@ -1,0 +1,172 @@
+:root {
+  --bg: #f4f6ff;
+  --ink: #222538;
+  --gray: #6b6f80;
+  --border: #5b6ec9;
+  --border-soft: #c8cff0;
+  --pill-bg: #eef0fb;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: transparent;
+  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  width: 760px;
+}
+.page {
+  width: 760px;
+  background: var(--bg);
+  border: 3px solid var(--border);
+  border-radius: 18px;
+  padding: 16px;
+}
+.hero {
+  background: linear-gradient(135deg, #2b2c3a 0%, #3a3e5e 100%);
+  color: #fff;
+  border-radius: 16px;
+  padding: 18px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.title {
+  font-size: 30px;
+  font-weight: bold;
+  letter-spacing: 2px;
+  line-height: 1.2;
+}
+.subtitle {
+  font-size: 13px;
+  color: #ccd2ed;
+  margin-top: 8px;
+  letter-spacing: 1px;
+}
+.current {
+  font-size: 12px;
+  color: #ccd2ed;
+  text-align: right;
+  line-height: 1.6;
+  flex-shrink: 0;
+}
+.current b {
+  font-size: 17px;
+  color: #fff;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-top: 12px;
+}
+.card {
+  background: #fff;
+  border: 2px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.card.active {
+  border-color: var(--border);
+  box-shadow: 0 0 0 2px rgba(91, 110, 201, 0.18);
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.no {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--border);
+  color: #fff;
+  font-size: 13px;
+  font-weight: bold;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.label {
+  font-size: 16px;
+  font-weight: bold;
+  color: var(--ink);
+}
+.badge {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--border);
+  background: var(--pill-bg);
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.desc {
+  font-size: 12.5px;
+  color: var(--gray);
+  line-height: 1.5;
+  margin: 8px 0 10px;
+  min-height: 38px;
+}
+.samples {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.samples img {
+  width: 150px;
+  height: 150px;
+  object-fit: contain;
+  background: #fbfcff;
+  border: 2px solid #e2e7fb;
+  border-radius: 12px;
+}
+.key {
+  margin-top: 10px;
+  text-align: center;
+  font-family: ui-monospace, Menlo, "Noto Sans Mono CJK SC", monospace;
+  font-size: 12.5px;
+  color: var(--border);
+  background: var(--pill-bg);
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+.tips {
+  margin-top: 12px;
+  background: #fff;
+  border: 2px solid var(--border-soft);
+  border-radius: 14px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tip-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--ink);
+  line-height: 1.6;
+}
+.tip-row .k {
+  flex-shrink: 0;
+  width: 92px;
+  font-weight: bold;
+  color: var(--border);
+}
+code {
+  background: var(--pill-bg);
+  color: var(--border);
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 12px;
+}
+.footer {
+  margin-top: 10px;
+}

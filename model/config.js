@@ -58,4 +58,9 @@ export function statusOf(groupId) {
   return out
 }
 
+/** 切换摸鱼日历的默认配图画风（只写 config.yaml） */
+export function setMoyuStyle(style) {
+  Config.update([[["moyu", "style"], style]])
+}
+
 export { CHANNEL_KEYS }

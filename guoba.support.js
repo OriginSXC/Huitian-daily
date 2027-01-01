@@ -14,6 +14,7 @@ import Config from "./config/config.js"
 import { reloadSchedule } from "./apps/push.js"
 import { CURRENCIES, DOUBAN_LISTS, LEAGUES, HOT_SOURCES, VARIETY_REGIONS } from "./model/constants.js"
 import { MODULES, NEWS_SOURCES, QUOTE_SOURCES, SHARED_SETTINGS, normalizeModules } from "./model/modules.js"
+import { MOYU_STYLES } from "./model/moyuText.js"
 
 const pluginRoot = path.dirname(fileURLToPath(import.meta.url))
 
@@ -149,6 +150,14 @@ const SCHEMAS = [
 
   group("摸鱼日历"),
   ...push("moyu", "默认每天 10:00"),
+  divider("配图"),
+  {
+    field: "moyu.style",
+    label: "配图画风",
+    bottomHelpMessage: "摸鱼日历用哪套配图：全员轮换 = Claude 娘、DeepSeek 娘和原版手绘一起轮；也可以只选其中一套。下一次出图即生效",
+    component: "Select",
+    componentProps: { options: MOYU_STYLES.map(s => ({ label: s.label, value: s.key })) },
+  },
   divider("模块"),
   modules("moyu", "显示哪些模块"),
   ...blockFields({ quote: "moyu.content.quote", douban: "moyu.content.douban", leagues: "moyu.content.leagues", city: "moyu.content.city", currencies: "moyu.content.currencies" }),
@@ -354,6 +363,9 @@ export function planUpdate(data = {}) {
     }
     if (f === "hot.source" && !HOT_SOURCES[value]) {
       errors.push(`hot.source 不支持：${value}`); continue
+    }
+    if (f === "moyu.style" && !MOYU_STYLES.some(s => s.key === value)) {
+      errors.push(`moyu.style 不支持：${value}`); continue
     }
     if (f === "news.sources" && !value.length) {
       errors.push("资讯来源至少要选一个；不想显示就在模块里去掉"); continue
