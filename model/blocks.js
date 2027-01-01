@@ -43,6 +43,9 @@ export function coverUrls(url) {
 
 const HISTORY_MAX = 10
 
+/** 百科的条目里偶尔夹着链接代码，有的还没写完整 */
+const plainText = s => String(s ?? "").replace(/<[^<>]*(>|$)/g, "").replace(/&nbsp;/g, " ").trim()
+
 /** 按年份排序并配好分类样式 */
 export async function getHistoryData() {
   const data = await api.getTodayInHistory()
@@ -50,7 +53,7 @@ export async function getHistoryData() {
   const year = it => (/^\d+$/.test(it.year) ? Number(it.year) : 0)
   const items = [...data.items].sort((a, b) => year(a) - year(b)).map(it => {
     const t = HistoryEventType[it.type] || HistoryEventType.event
-    return { ...it, _label: t.label, _color: t.color, _emoji: t.emoji }
+    return { ...it, title: plainText(it.title), description: plainText(it.description), _label: t.label, _color: t.color, _emoji: t.emoji }
   })
   return { ...data, items }
 }

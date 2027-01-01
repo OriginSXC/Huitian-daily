@@ -35,8 +35,8 @@
         </div>
 
         <div class="weekend-right">
-          <div>距离周末</div>
-          <div class="weekend-num" id="weekend">{{weekend_num}}</div>
+          <div>{{copy.countLabel}}</div>
+          <div class="weekend-num" id="weekend">{{copy.countNum}}</div>
           <div id="weekendText">天</div>
         </div>
       </div>
@@ -53,17 +53,13 @@
           </div>
 
           <div class="info-text-bottom">
-            <div id="fortune">{{fortune_text}}</div>
+            <div id="fortune">{{copy.fortune}}</div>
 
             <div id="fishLevel" class="pill">
-              {{if is_weekend}}
-                摸鱼指数 <span class="fish-index-number">{{fish_index}}%</span> ｜ {{fish_level_text}}
-              {{else}}
-                🐟 摸鱼指数 <span class="fish-index-number">{{fish_index}}%</span> ｜ {{fish_level_text}}
-              {{/if}}
+              {{copy.fishLabel}} <span class="fish-index-number">{{fish_index}}%</span> ｜ {{fish_level_text}}
             </div>
 
-            <div id="zodiac">⭐ {{zodiac}}：{{zodiac_quote}}</div>
+            <div id="zodiac">⭐ {{zodiac}}：{{copy.zodiacQuote}}</div>
           </div>
         </div>
 
@@ -93,14 +89,11 @@
       <div class="timeline-container">
         {{if show.timeline}}
         <div class="block" id="timeline">
-          <h3>🔔 今日摸鱼时间轴</h3>
+          <h3>{{copy.timelineTitle}}</h3>
           <div style="font-size: 13px; line-height: 1.8">
-            09:00 伪装上班<br />
-            10:30 假装思考<br />
-            11:30 上午摸鱼<br />
-            14:00 午后犯困<br />
-            16:00 深度摸鱼<br />
-            17:30 准备跑路
+            {{each copy.timeline line}}
+              {{line}}<br />
+            {{/each}}
           </div>
         </div>
         {{/if}}

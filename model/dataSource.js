@@ -4,7 +4,8 @@ import { api, hitokotoText } from "./api.js"
 import { render, cachePath, coverWidth } from "./render.js"
 import { get as cfg } from "./config.js"
 import { upcomingFestivals } from "./festival.js"
-import { getMoyuCalendar } from "./holiday.js"
+import { getDayPlan, getMoyuCalendar } from "./holiday.js"
+import { moyuCopy } from "./moyuText.js"
 import { getFuelPrice } from "./fuel.js"
 import { calendarHtml } from "./calendar.js"
 import { createLoader } from "./loader.js"
@@ -157,20 +158,17 @@ export async function getMoyuImage() {
     mods.has("quote") ? loadQuote(loader.load, settings.quote) : null,
   ])
   const ready = blocks.filter(b => b.html)
+  const copy = moyuCopy(await getDayPlan(now))
   const ctx = {
     top_gif_url: topGifUrl,
     year_month_text: `${now.getFullYear()}年${now.getMonth() + 1}月`,
     week_text: `星期${WeekDay.nameCn(jsWeekday(now))}`,
     day_num: now.getDate(),
-    is_weekend: jsWeekday(now) >= 5,
-    weekend_num: Math.max(0, 5 - jsWeekday(now)),
-    greeting_text:
-      `${MoyuData.greeting(now.getHours())}，摸鱼人！工作再忙一定不要忘记休息哦！起身去茶水间，去厕所走走，钱是老板的但命是自己的，祝愿摸鱼人愉快的渡过每一天...`,
-    fortune_text: MoyuData.randomFortune(),
+    copy,
+    greeting_text: `${MoyuData.greeting(now.getHours())}，摸鱼人！${copy.greeting}`,
     fish_index: fishIndex,
     fish_level_text: MoyuData.moyuLevel(fishIndex),
     zodiac: getZodiac(now.getMonth() + 1, now.getDate()),
-    zodiac_quote: MoyuData.randomZodiacQuote(),
     fish_img_url: fishImgUrl,
     salary_lines: MoyuData.salaryLines(now),
     festivals: mods.has("festival") ? upcomingFestivals(now) : [],

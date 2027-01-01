@@ -100,6 +100,50 @@ function holidayBlock(t, first) {
   return days
 }
 
+/** 当天放什么假；今年的安排还没有数据时，至少认得出节日当天 */
+function holidayOf(t, today) {
+  const name = t.holidays[key(today)]
+  if (name || Object.keys(t.holidays).some(k => k.startsWith(`${today.getFullYear()}-`))) return name
+  const fest = upcomingFestivals(addDays(today, -1))[0]
+  return fest?.days === 1 ? fest.name : undefined
+}
+
+/**
+ * 今天是什么日子，给文案用。kind：holiday 放假 / weekend 周末 / makeup 调休上班 / eve 明天放假 / friday 明天周末 / normal
+ * @returns {{ kind, name?, day?, total?, last?, untilWork, untilOff, offName? }}
+ *   name 假期名（调休时是为哪个假期调的）；day / total 假期第几天、共几天；last 明天就要上班；makeupNext 明天是调休；
+ *   untilWork / untilOff 离上班、离休息还有几天；offName 下次休息是放假时的假期名
+ */
+export function dayPlan(t, now) {
+  const today = addDays(now, 0)
+  const off = d => !!holidayOf(t, d) || (isWeekendDay(d) && !t.workdays[key(d)])
+  const until = want => {
+    let n = 1
+    while (n < 60 && off(addDays(today, n)) !== want) n++
+    return n
+  }
+  const untilWork = until(false), untilOff = until(true)
+  const base = { untilWork, untilOff, offName: holidayOf(t, addDays(today, untilOff)) }
+  // 同一个假期的连续天数
+  const span = (d, step) => {
+    const name = holidayOf(t, d)
+    let n = 0
+    while (holidayOf(t, addDays(d, step * (n + 1))) === name) n++
+    return n
+  }
+  const name = holidayOf(t, today)
+  if (name) {
+    const before = span(today, -1)
+    return { ...base, kind: "holiday", name, day: before + 1, total: before + 1 + span(today, 1), last: untilWork === 1 }
+  }
+  if (off(today)) return { ...base, kind: "weekend", last: untilWork === 1, makeupNext: !!t.workdays[key(addDays(today, 1))] }
+  if (untilOff === 1 && base.offName) return { ...base, kind: "eve", name: base.offName, total: span(addDays(today, 1), 1) + 1 }
+  if (t.workdays[key(today)]) return { ...base, kind: "makeup", name: t.workdays[key(today)] }
+  return { ...base, kind: untilOff === 1 ? "friday" : "normal" }
+}
+
+export const getDayPlan = async (now = new Date()) => dayPlan(await loadTable(), now)
+
 /** @returns 当天的摸鱼信息；nextHoliday 为 null 表示放假安排还没公布 */
 export async function getMoyuCalendar(now = new Date()) {
   return calcMoyu(await loadTable(), now)
@@ -110,12 +154,7 @@ export function calcMoyu(t, now) {
   const dow = today.getDay()
   const isWeekend = isWeekendDay(today)
 
-  let holidayName = t.holidays[key(today)]
-  // 今年的安排还没有数据时，至少认得出节日当天
-  if (!holidayName && !Object.keys(t.holidays).some(k => k.startsWith(`${today.getFullYear()}-`))) {
-    const fest = upcomingFestivals(addDays(today, -1))[0]
-    if (fest?.days === 1) holidayName = fest.name
-  }
+  const holidayName = holidayOf(t, today)
 
   // 正在放的假期要整段跳过，否则假期中"下个摸鱼日"会指向明天
   let from = addDays(today, 1)

@@ -128,22 +128,6 @@ const MOYU_QUOTES = [
   "加班不是福报 摸鱼才是王道",
 ]
 
-const ZODIAC_QUOTES = [
-  "灵感爆棚，先摸再说",
-  "摸鱼需谨慎，老板在附近",
-  "适合摸鱼，不宜内卷",
-  "摸鱼效率MAX",
-  "小心摸鱼被抓",
-]
-
-const FORTUNES = [
-  "今日宜摸鱼，忌认真工作",
-  "摸鱼时记得屏蔽老板，财运+1",
-  "适合带薪拉屎，摸鱼指数拉满",
-  "小心领导突击检查，建议低调摸鱼",
-  "摸鱼虽好，可不要贪杯哦",
-]
-
 const FISH_IMGS = [
   "https://xximg1.meitudata.com/wechat-program/693e5bf1688897bivh8u605913.jpg",
   "https://xximg1.meitudata.com/wechat-program/693e5bf19ebbd9t5mu2zzc9443.jpg",
@@ -158,8 +142,6 @@ function pick(arr) { return arr[Math.floor(Math.random() * arr.length)] }
 
 export const MoyuData = {
   topGifUrl: TOP_GIF_URL,
-  randomFortune()       { return pick(FORTUNES) },
-  randomZodiacQuote()   { return pick(ZODIAC_QUOTES) },
   randomFishImg()       { return pick(FISH_IMGS) },
   randomMoyuQuote()     { return pick(MOYU_QUOTES) },
   greeting(hour) {
