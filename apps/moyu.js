@@ -2,7 +2,7 @@ import { getMoyuImage, getMoyuMenuImage } from "../model/dataSource.js"
 import { setMoyuStyle } from "../model/config.js"
 import { MOYU_STYLES, resolveMoyuStyle, currentMoyuStyle } from "../model/moyuText.js"
 
-const STYLE_RULE = "(?:[A-Za-z]{1,12}|[1-4]|全部|全员|全员轮换|混合|克劳德|深度求索|小鲸|鲸鱼|原版|原版手绘|经典)"
+const STYLE_RULE = "(?:[A-Za-z]{1,12}|[1-4]|全部|全员|全员轮换|混合|克劳德|小克|深度求索|小鲸|鲸鱼|原版|原版手绘|经典)"
 
 export class HuitianMoyu extends plugin {
   constructor() {

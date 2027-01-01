@@ -78,7 +78,7 @@ export const MOYU_STYLES = [
 ]
 const STYLE_ALIAS = new Map(Object.entries({
   all: "all", mix: "all", random: "all", 全部: "all", 全员: "all", 全员轮换: "all", 混合: "all", 1: "all",
-  claude: "claude", 克劳德: "claude", 2: "claude",
+  claude: "claude", 克劳德: "claude", 小克: "claude", 2: "claude",
   deepseek: "deepseek", ds: "deepseek", 深度求索: "deepseek", 小鲸: "deepseek", 鲸鱼: "deepseek", 3: "deepseek",
   classic: "classic", 原版: "classic", 原版手绘: "classic", 经典: "classic", 4: "classic",
 }))
