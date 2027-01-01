@@ -1,3 +1,5 @@
+import { toLunar } from "./festival.js"
+
 /** 摸鱼日历里跟着日子变的文案；plan 是 holiday.js 的 dayPlan() 给出的今天的安排 */
 
 const pick = arr => arr[Math.floor(Math.random() * arr.length)]
@@ -32,10 +34,26 @@ const TIMELINE = {
   normal: ["09:00 伪装上班", "10:30 假装思考", "11:30 上午摸鱼", "14:00 午后犯困", "16:00 深度摸鱼", "17:30 准备跑路"],
 }
 
-/** @returns {{ greeting, fortune, zodiacQuote, fishLabel, timelineTitle, timeline: string[], countLabel, countNum }} */
-export function moyuCopy(p) {
+// 休息日的配图放在插件里（resources/moyu/rest），上班日的是联网取的摸鱼图
+const REST_IMGS = ["capybara", "cat", "frog", "bun", "girl", "fish"]
+const FESTIVAL_IMGS = [[/元旦/, "yuandan"], [/春节/, "chunjie"], [/清明/, "qingming"], [/劳动/, "laodong"], [/端午/, "duanwu"], [/中秋/, "zhongqiu"], [/国庆/, "guoqing"]]
+
+/** 假期里节日图和普通休息图隔天换着来（春节按农历数，保证除夕和初一都是节日图）；普通图按日期轮换，相邻两天和相邻两个周末都不重复 */
+function offImg(p, now) {
+  const fest = FESTIVAL_IMGS.filter(([re]) => re.test(p.name || "")).map(x => x[1]) // 连放时名字形如"中秋节、国庆节"
+  const lunar = fest.includes("chunjie") ? toLunar(now) : null
+  const nth = !lunar ? p.day : lunar.getMonth() === 1 ? lunar.getDay() : 1
+  if (fest.length && nth % 2 === 1) return `rest/${fest[((nth - 1) / 2) % fest.length]}.svg`
+  const day = Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400e3)
+  const week = Math.floor((day + 3) / 7) // 1970-01-01 是周四，+3 让一周从周一算起
+  return `rest/${REST_IMGS[(day + week) % REST_IMGS.length]}.svg`
+}
+
+/** @returns {{ img, greeting, fortune, zodiacQuote, fishLabel, timelineTitle, timeline: string[], countLabel, countNum }} */
+export function moyuCopy(p, now = new Date()) {
   const off = p.kind === "holiday" || p.kind === "weekend"
   return {
+    img: off ? offImg(p, now) : "",
     greeting: GREETING[p.kind](p),
     fortune: pick(off ? OFF_FORTUNES : WORK_FORTUNES),
     zodiacQuote: pick(off ? OFF_ZODIAC : WORK_ZODIAC),

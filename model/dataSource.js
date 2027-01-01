@@ -150,15 +150,15 @@ export async function getMoyuImage() {
   const { fetch_retry: retry = 2, fetch_retry_delay_ms: delay = 3000 } = cfg("report")
   const loader = createLoader({ retry: Math.min(retry, 1), delay, budget: MOYU_BUDGET })
   const fishIndex = Math.floor(Math.random() * 100) + 1
+  const copy = moyuCopy(await getDayPlan(now), now)
   // 外链图预抓内联，规避 Chromium 冷启动穿代理拉图导致的 networkidle 超时
   const [topGifUrl, fishImgUrl, blocks, quote] = await Promise.all([
     api.fetchImageDataURI(MoyuData.topGifUrl),
-    mods.has("tip") ? api.fetchImageDataURI(MoyuData.randomFishImg()) : "",
+    mods.has("tip") ? copy.img || api.fetchImageDataURI(MoyuData.randomFishImg()) : "",
     loadBlocks(mods, loader.load, settings),
     mods.has("quote") ? loadQuote(loader.load, settings.quote) : null,
   ])
   const ready = blocks.filter(b => b.html)
-  const copy = moyuCopy(await getDayPlan(now))
   const ctx = {
     top_gif_url: topGifUrl,
     year_month_text: `${now.getFullYear()}年${now.getMonth() + 1}月`,
