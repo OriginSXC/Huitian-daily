@@ -139,6 +139,9 @@ export async function get60sImage() {
 
 const MOYU_BUDGET = 20_000
 
+/** 提醒旁边的配图：轮到联网的摸鱼图而又取不到时，用自带的顶上 */
+const moyuSideImg = async copy => (copy.imgOnline && (await api.fetchImageDataURI(MoyuData.randomFishImg()))) || copy.img
+
 export async function getMoyuImage() {
   const now = new Date()
   const mods = enabledModules("moyu")
@@ -154,7 +157,7 @@ export async function getMoyuImage() {
   // 外链图预抓内联，规避 Chromium 冷启动穿代理拉图导致的 networkidle 超时
   const [topGifUrl, fishImgUrl, blocks, quote] = await Promise.all([
     api.fetchImageDataURI(MoyuData.topGifUrl),
-    mods.has("tip") ? copy.img || api.fetchImageDataURI(MoyuData.randomFishImg()) : "",
+    mods.has("tip") ? moyuSideImg(copy) : "",
     loadBlocks(mods, loader.load, settings),
     mods.has("quote") ? loadQuote(loader.load, settings.quote) : null,
   ])
