@@ -220,7 +220,7 @@ body { margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
 }
 
 /* ============ 番剧/60s/IT/一言 ============ */
-.two-border, .three-border, .four-border, .five-border, .extra-border {
+.three-border, .four-border, .five-border, .extra-border {
   border: var(--accent-soft) 2px solid;
   border-radius: 14px;
   position: relative;                  /* 不能有 overflow:hidden，会切掉悬浮标题 */
@@ -236,33 +236,6 @@ body { margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
   font-size: 17px;
   color: var(--accent);
   font-weight: 600;
-}
-
-.two-border-border {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 14px 12px;
-}
-.anime-border {
-  font-size: 12.5px;
-  text-align: center;
-  line-height: 1.3;
-}
-.anime-text {
-  overflow: hidden;
-  margin: 6px 0 0;
-  height: 34px;
-  color: var(--ink);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.anime-img {
-  height: 142px;
-  width: 100%;
-  border-radius: 8px;
-  object-fit: cover;
-  display: block;
 }
 
 ul { list-style-position: outside; margin: 0; padding-left: 22px; }

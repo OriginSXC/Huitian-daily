@@ -80,8 +80,6 @@ body {
   display: flex;
   gap: 10px;
   background: #fff;
-  height: 158px;
-  overflow: hidden;
 }
 .cover {
   width: 80px;
@@ -102,34 +100,30 @@ body {
   background: linear-gradient(45deg, #e5e7ee 25%, #dadde5 25% 50%, #e5e7ee 50% 75%, #dadde5 75%);
   background-size: 18px 18px;
 }
+/* 剧名固定占两行高，下面各行从同一高度往下排，相邻卡片的字才对得齐 */
 .tile-body {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+  height: 110px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--sub);
 }
+.tile-body span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile-name {
+  height: 36px;
+  margin-bottom: 2px;
   font-size: 13px;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 18px;
+  color: var(--ink);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.tile-meta {
-  font-size: 11px;
-  color: var(--sub);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.tile-platform { color: var(--accent); font-weight: 600; }
-.tile-air {
-  font-size: 11px;
-  color: var(--sub);
-}
+.tile-body .tile-platform { color: var(--accent); font-weight: 600; }
 .empty {
   color: var(--sub);
   font-size: 14px;

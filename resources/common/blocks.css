@@ -43,14 +43,18 @@
 .life-grid span { display: block; color: #8a8fa3; }
 .life-grid b { color: #222538; font-size: 13px; }
 
-.db-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; text-align: center; font-size: 12px; line-height: 1.4; }
-.db-grid > div { min-width: 0; }
+/* 每个格子占 4 行（封面、剧名、集数、平台）并和同一排共用行高，剧名有长有短时下面的字也对得齐 */
+.db-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 8px; margin-bottom: -10px; text-align: center; font-size: 12px; line-height: 1.4; }
+.db-grid > div { min-width: 0; display: grid; grid-row: span 4; grid-template-rows: subgrid; align-content: start; padding-bottom: 10px; }
 .db-grid b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 5px; font-weight: normal; color: #222538; }
-.db-grid span { display: block; color: #8a8fa8; font-size: 11px; }
-.db-grid .db-platform { color: #5b6ec9; }
+.db-grid span { display: block; color: #8a8fa8; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.db-grid .db-when { grid-row: 3; }
+.db-grid .db-platform { grid-row: 4; color: #5b6ec9; }
 .db-cover { position: relative; aspect-ratio: 2 / 3; border-radius: 8px; overflow: hidden; background: #eef0fb; }
 .db-grid.no-cover .db-cover { aspect-ratio: auto; height: 22px; } /* 封面全拉不到时收成一行，不留大片空白 */
 .db-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.db-cover small { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #a3a9c4; }
+.db-grid.no-cover small { display: none; }
 .db-cover i { position: absolute; left: 0; top: 0; min-width: 20px; line-height: 20px; border-radius: 0 0 8px 0; font-style: normal; font-weight: bold; color: #fff; background: #5b6ec9; }
 .db-cover em { position: absolute; right: 4px; bottom: 4px; padding: 0 6px; line-height: 18px; border-radius: 4px; font-style: normal; font-size: 11px; font-weight: bold; color: #ffd666; background: rgba(0, 0, 0, .65); }
 

@@ -88,16 +88,16 @@ async function epicHtml() {
 
 /* ---------------- 今日热剧 / 今日综艺 ---------------- */
 
-/** 封面墙：一行 5 个，带评分；items 为 [{ title, rating, cover, when?, platforms? }]，cover 可以是几个候选地址，有 when 时写在剧名下面、不标名次 */
-async function posterGrid(items) {
+/** 封面墙：一行 5 个，带评分，同一行的剧名、集数、平台各自对齐；items 为 [{ title, rating, cover, when?, platforms? }]，cover 可以是几个候选地址，有 when 时写在剧名下面、不标名次 */
+export async function posterGrid(items) {
   if (!items.length) return null
   const covers = await Promise.all(items.map(x => api.fetchImageDataURI([x.cover].flat().flatMap(coverUrls))))
   return `<div class="db-grid${covers.some(Boolean) ? "" : " no-cover"}">${items.map((x, i) => `
-    <div><div class="db-cover">${covers[i] ? `<img src="${covers[i]}" />` : ""}${x.when == null ? `<i>${i + 1}</i>` : ""}${x.rating > 0 ? `<em>${Number(x.rating).toFixed(1)}</em>` : ""}</div>
-      <b>${escapeHtml(x.title)}</b>${x.when ? `<span>${escapeHtml(x.when)}</span>` : ""}${x.platforms ? `<span class="db-platform">${escapeHtml(x.platforms)}</span>` : ""}</div>`).join("")}</div>`
+    <div><div class="db-cover">${covers[i] ? `<img src="${covers[i]}" />` : "<small>暂无封面</small>"}${x.when == null ? `<i>${i + 1}</i>` : ""}${x.rating > 0 ? `<em>${Number(x.rating).toFixed(1)}</em>` : ""}</div>
+      <b>${escapeHtml(x.title)}</b>${x.when ? `<span class="db-when">${escapeHtml(x.when)}</span>` : ""}${x.platforms ? `<span class="db-platform">${escapeHtml(x.platforms)}</span>` : ""}</div>`).join("")}</div>`
 }
 
-const SHOW_MAX = 10 // 两行
+export const SHOW_MAX = 10 // 两行
 
 /** 今天更新的热剧 / 综艺；今天没有更新时整块不显示 */
 async function todayShowsHtml(kind) {

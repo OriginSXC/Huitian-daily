@@ -15,7 +15,7 @@ import { getWeekMovies } from "./movies.js"
 import { cstToday } from "./time.js"
 import { NEWS_SOURCES, enabledModules, contentTag } from "./modules.js"
 import {
-  BLOCKS, coverUrls, doubanHtml, doubanTitle, getHistoryData, leagueMatchesHtml, leagueTableHtml, localCity, settingsFor,
+  BLOCKS, coverUrls, doubanHtml, doubanTitle, getHistoryData, leagueMatchesHtml, leagueTableHtml, localCity, posterGrid, settingsFor, SHOW_MAX,
 } from "./blocks.js"
 import {
   WeekDay, MoyuData, getZodiac, numToCn,
@@ -28,7 +28,6 @@ const FAIL = {
   hot:      [["获取热搜失败 QAQ", null]],
   six:      ["获取60秒读世界失败 QAQ"],
   news:     ["获取资讯失败 QAQ"],
-  anime:    [["获取动漫资讯失败 QAQ", null]],
 }
 
 const FAIL_QUOTE = { title: "今日一言", text: `"${FAIL.hitokoto}"` }
@@ -226,7 +225,7 @@ async function renderShows(kind, mode) {
   const todayIdx = jsWeekday(new Date())
   const idxs = mode === "today" ? [todayIdx] : week.map((_, i) => i)
   if (idxs.every(i => !week[i].length)) return null
-  const days = await inlineBangumiImages(idxs.map(i => ({
+  const days = await finishDays(idxs.map(i => ({
     ...emptyDay(i, todayIdx),
     date: kind === "drama" || from === cstToday() ? dateOf(i, from) : "", // 旧的综艺周表只看周几，不写日期
     items: week[i].map(x => ({ name: x.name, image: x.covers.flatMap(coverUrls), score: x.score, unrated: x.unrated, platforms: x.platforms?.join(" / "), when: x.when })),
@@ -262,7 +261,7 @@ export async function getWeekMovieImage() {
   if (!cards.length) throw new Error("这两周没有电影")
   return render("bangumi", {
     mode: "week", title: "本周电影", emptyText: "", saying: await getHitokotoText(), today: fmtDate(),
-    days: await inlineBangumiImages(cards), note: [`数据：${source}`, stale].filter(Boolean).join(" · "),
+    days: await finishDays(cards), note: [`数据：${source}`, stale].filter(Boolean).join(" · "),
   })
 }
 
@@ -377,10 +376,12 @@ function chooseAnimeImage(it) {
   return [...new Set([big, small])].filter(Boolean)
 }
 
+const animeName = it => (it.name_cn || it.name || "").replaceAll("&amp;", "&") // 番组计划给的是转义过的
+
 /** @param platformOf  取平台文字的函数，见 selectAnime */
 function shapeAnimeItem(it, platformOf) {
   return {
-    name: (it.name_cn || it.name || "").replaceAll("&amp;", "&"), // 番组计划给的是转义过的
+    name: animeName(it),
     image: chooseAnimeImage(it),
     score: it.rating?.score ? Number(it.rating.score).toFixed(1) : null,
     total: it.rating?.total ?? null,
@@ -400,8 +401,25 @@ function shapeWeekday(items, idx, todayIdx, platformOf) {
   }
 }
 
-/** 把 days 里每个番剧封面的外链图并行预抓内联（失败→空串） */
-async function inlineBangumiImages(days) {
+// 同一天里别的卡片有、这张没有的项，写上占位
+const BLANK = { genre: "暂无类型", platforms: "平台未知" }
+
+/** 让同一天的卡片每一项都落在同一高度 */
+function alignRows(items) {
+  const has = k => items.some(x => x[k])
+  const blank = Object.entries(BLANK).filter(([k]) => has(k))
+  const rated = has("score") || has("unrated"), timed = has("when") || has("airDate")
+  return items.map(x => ({
+    ...x,
+    ...Object.fromEntries(blank.map(([k, text]) => [k, x[k] || text])),
+    unrated: rated && !x.score,
+    when: x.when || (timed && !x.airDate ? "集数未知" : ""),
+  }))
+}
+
+/** 补齐每张卡片的各项，并把封面外链图并行预抓内联（失败→空串） */
+async function finishDays(days) {
+  for (const d of days) d.items = alignRows(d.items)
   await Promise.all(
     days.flatMap(d => d.items).map(async it => {
       it.image = await api.fetchImageDataURI(it.image)
@@ -428,7 +446,7 @@ export async function getTodayBangumi() {
   const [saying, picked] = await Promise.all([getHitokotoText(), dataFail ? null : selectAnime(schedule, source)])
   const days = dataFail
     ? [emptyDay(todayIdx, todayIdx)]
-    : await inlineBangumiImages([shapeWeekday(picked.week[todayIdx], todayIdx, todayIdx, picked.platformOf)])
+    : await finishDays([shapeWeekday(picked.week[todayIdx], todayIdx, todayIdx, picked.platformOf)])
   return render("bangumi", {
     mode: "today",
     saying,
@@ -446,7 +464,7 @@ export async function getWeekBangumi() {
   const picked = dataFail ? null : await selectAnime(schedule, source)
   const days = dataFail
     ? Array.from({ length: 7 }, (_, i) => emptyDay(i, todayIdx))
-    : await inlineBangumiImages(picked.week.map((items, i) => shapeWeekday(items, i, todayIdx, picked.platformOf)))
+    : await finishDays(picked.week.map((items, i) => shapeWeekday(items, i, todayIdx, picked.platformOf)))
   const saying = await getHitokotoText()
   return render("bangumi", {
     mode: "week",
@@ -530,7 +548,7 @@ export async function getReportImage({ useCache = true, status } = {}) {
 
   // 各模块并发拉取，单模块失败/拉空自动重试（兜底核心）；没开的模块不拉
   const load = async (key, label, fn, fallback) => (mods.has(key) ? (await loader.load(label, fn, fallback)).value : null)
-  const [quote, hot, sixShaped, news, animeShaped, blocks] = await Promise.all([
+  const [quote, hot, sixShaped, news, animeHtml, blocks] = await Promise.all([
     mods.has("quote") ? loadQuote(loader.load, settings.quote) : null,
     load("hot", "热搜", () => api.getHot(), () => api.getHot("bili")), // 选的来源不可用时退回 B 站
     load("six", "60秒读世界", async () => {
@@ -543,7 +561,7 @@ export async function getReportImage({ useCache = true, status } = {}) {
       if (!Array.isArray(schedule)) return null
       const items = (await selectAnime(schedule, source)).week[jsWeekday(now)]
       if (!items?.length) return null
-      return items.slice(0, 8).map(d => [d.name_cn || d.name, chooseAnimeImage(d)])
+      return posterGrid(items.slice(0, SHOW_MAX).map(d => ({ title: animeName(d), rating: d.rating?.score, cover: chooseAnimeImage(d), when: "" })))
     }),
     loadBlocks(mods, loader.load, settings),
   ])
@@ -551,11 +569,8 @@ export async function getReportImage({ useCache = true, status } = {}) {
   // 检测缺失模块，供推送层决定是否整体重生成
   if (status) status.missing = loader.missing
 
-  // 外链图（B站图标 / 番剧封面）预抓内联，避免渲染时穿代理实时加载拖垮页面
-  const [hotItems, animeInlined] = await Promise.all([
-    hot && inlineTupleImages(hot.items, 1),
-    inlineTupleImages(animeShaped, 1),
-  ])
+  // 外链图（B站图标）预抓内联，避免渲染时穿代理实时加载拖垮页面
+  const hotItems = hot && await inlineTupleImages(hot.items, 1)
 
   const ctx = {
     show: Object.fromEntries([...mods].map(k => [k, true])),
@@ -571,7 +586,7 @@ export async function getReportImage({ useCache = true, status } = {}) {
       hot:          hot || { source: "", title: "热搜" },
       data_hot:     hotItems || FAIL.hot,
       data_six:     sixShaped    || FAIL.six,
-      data_anime:   animeInlined || FAIL.anime,
+      anime_html:   animeHtml,
       news_list:    news,
       week: WeekDay.nameCn(jsWeekday(now)),
       date: fmtDate(now),

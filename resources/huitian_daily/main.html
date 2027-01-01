@@ -71,18 +71,11 @@
         {{/each}}
 
         {{if show.anime}}
-        <div class="two-border">
+        <div class="extra-border">
           <div class="moyu-title" style="left: -3px">
             <img src="./res/icon/bgm.png" class="title-img" />今日新番
           </div>
-          <div class="two-border-border">
-            {{each data.data_anime s}}
-            <div class="anime-border">
-              {{if s[1]}}<img src="{{s[1]}}" class="anime-img" />{{/if}}
-              <p class="anime-text">{{s[0]}}</p>
-            </div>
-            {{/each}}
-          </div>
+          {{if data.anime_html}}{{@data.anime_html}}{{else}}获取动漫资讯失败 QAQ{{/if}}
         </div>
         {{/if}}
 
