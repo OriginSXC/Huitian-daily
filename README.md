@@ -315,7 +315,9 @@ command:
 - 主色调统一为派蒙星空蓝紫 `#5b6ec9`，想换主题改 `resources/*/main.css` 的 `:root --accent` 即可
 - 派蒙立绘：`resources/huitian_daily/res/image/paimon.jpg`（已内置，原图来自 miao-plugin 的 `character-img/派蒙/01.jpg`，无外部依赖）
 - 摸鱼日历配图：`resources/moyu/` 下的 `rest/`（原版手绘）、`claude/`（Claude 娘）和 `deepseek/`（DeepSeek 娘）均为插件内置手绘 SVG，不依赖外链；想改画风可替换对应 SVG 或调整 `moyu.style`
-- DeepSeek 娘参考网络流行的二创设定（蓝色渐变长发、长呆毛、耳侧薄鳍、鲸尾、深蓝白长裙女仆装，Flash 版围裙插笔），为插件内重新手绘；每月 17 号（DeepSeek 成立日 7 月 17 日）的彩蛋是原创的深海小灯笼鱼，Claude 娘彩蛋在每月 14 号
+- 原版手绘沿用上班日那几张联网摸鱼图里的角色（水豚、眼镜猫、大眼蛙、白团子、短发女孩），重新手绘成休息版和节日版；图里的手写字用的是 [站酷快乐体](https://github.com/googlefonts/zcool-kuaile)（OFL 1.1）
+- Claude 娘参考网络流行的二创设定（暖橙色长直发、橙色眼睛、放射状花朵头饰和胸饰、橙黑米黄三色长裙、文静爱看书、养着小螃蟹 Clawd），设定见 [萌娘百科](https://zh.moegirl.org.cn/Claude%E5%A8%98)，为插件内重新手绘，并非官方形象；每月 14 号（网友设定的生日 3 月 14 日）的彩蛋是最初的原创版本：一头光芒似的橙色炸毛、奶油色卫衣
+- DeepSeek 娘参考网络流行的二创设定（蓝色渐变长发、长呆毛、耳侧薄鳍、鲸尾、深蓝白长裙女仆装，Flash 版围裙插笔），设定见 [萌娘百科](https://zh.moegirl.org.cn/DeepSeek%E5%A8%98)，为插件内重新手绘，并非官方形象；每月 17 号（DeepSeek 成立日 7 月 17 日）的彩蛋是原创的深海小灯笼鱼
 - 想换立绘：放任意 jpg/png 到同一路径覆盖即可，CSS `object-fit: cover` 自适应
 
 ## 免责声明
