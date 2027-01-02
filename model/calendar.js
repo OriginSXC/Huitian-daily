@@ -1,4 +1,4 @@
-import { toLunar } from "./festival.js"
+import { foreignFestival, toLunar } from "./festival.js"
 import { dayPlan, loadTable } from "./holiday.js"
 import { birthdayOf, currentMoyuStyle, eggOf } from "./moyuText.js"
 
@@ -16,9 +16,9 @@ const LUNAR_FEST = {
   "7-15": "中元节", "8-15": "中秋节", "9-9": "重阳节", "12-8": "腊八节",
 }
 const SOLAR_FEST = {
-  "1-1": "元旦", "2-14": "情人节", "3-8": "妇女节", "3-12": "植树节", "4-1": "愚人节",
+  "1-1": "元旦", "3-8": "妇女节", "3-12": "植树节", "4-1": "愚人节",
   "5-1": "劳动节", "5-4": "青年节", "6-1": "儿童节", "7-1": "建党节", "8-1": "建军节",
-  "9-10": "教师节", "10-1": "国庆节", "12-25": "圣诞节",
+  "9-10": "教师节", "10-1": "国庆节",
 }
 // 某月第 n 个周日
 const SUNDAY_FEST = { "5-2": "母亲节", "6-3": "父亲节" }
@@ -38,6 +38,7 @@ function festivalOf(d, lunar) {
   return LUNAR_FEST[`${lunar.getMonth()}-${lunar.getDay()}`] // 闰月的月份是负数，不会误配
     || SOLAR_FEST[`${m}-${day}`]
     || (d.getDay() === 0 && SUNDAY_FEST[`${m}-${Math.ceil(day / 7)}`])
+    || foreignFestival(d)?.name
     || ""
 }
 

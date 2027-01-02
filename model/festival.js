@@ -73,3 +73,28 @@ export function upcomingFestivals(now = new Date()) {
   }
   return list.sort((a, b) => a.days - b.days)
 }
+
+/** 某年某月第 n 个星期几（周日 = 0）是几号 */
+const nthWeekday = (year, month, weekday, n) => 1 + ((weekday - new Date(year, month - 1, 1).getDay() + 7) % 7) + (n - 1) * 7
+
+/** 复活节：春分后第一次满月之后的星期日，公历算法（Meeus/Jones/Butcher） */
+function easter(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100
+  const h = (19 * a + b - (b >> 2) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30
+  const l = (32 + 2 * (b % 4) + 2 * (c >> 2) - h - (c % 4)) % 7
+  const m = Math.floor((a + 11 * h + 22 * l) / 451)
+  const n = h + l - 7 * m + 114
+  return [Math.floor(n / 31), (n % 31) + 1]
+}
+
+/** 国外的节日，返回 { key, name } 或 undefined；感恩节美国是 11 月第四个星期四，加拿大是 10 月第二个星期一 */
+export function foreignFestival(d) {
+  const y = d.getFullYear(), m = d.getMonth() + 1, day = d.getDate()
+  const [em, ed] = easter(y)
+  if (m === 2 && day === 14) return { key: "qingren", name: "情人节" }
+  if (m === em && day === ed) return { key: "fuhuo", name: "复活节" }
+  if (m === 10 && day === nthWeekday(y, 10, 1, 2)) return { key: "ganen-ca", name: "加国感恩节" }
+  if (m === 10 && day === 31) return { key: "wansheng", name: "万圣节" }
+  if (m === 11 && day === nthWeekday(y, 11, 4, 4)) return { key: "ganen", name: "感恩节" }
+  if (m === 12 && day === 25) return { key: "shengdan", name: "圣诞节" }
+}

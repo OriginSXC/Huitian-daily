@@ -1,4 +1,5 @@
 import { get as cfg } from "./config.js"
+import { foreignFestival, toLunar } from "./festival.js"
 
 /** 摸鱼日历里跟着日子变的文案；plan 是 holiday.js 的 dayPlan() 给出的今天的安排 */
 
@@ -47,25 +48,47 @@ const EGGS = {
   gemini: { name: "Gemini 娘", nick: "哈基米", icon: "🌟", birthday: [12, 6], off: "gemini/easter-off", work: "gemini/easter-work" },
   chatgpt: { name: "ChatGPT 娘", nick: "小白龙", icon: "🐲", birthday: [11, 30], off: "chatgpt/easter-off", work: "chatgpt/easter-work" }, // 发布日
 }
-// 节日图有两套：festival/ 是四位角色的合照，rest/ 是原版手绘，文件名相同
-const FESTIVALS = [[/元旦/, "yuandan"], [/春节/, "chunjie"], [/清明/, "qingming"], [/劳动/, "laodong"], [/端午/, "duanwu"], [/中秋/, "zhongqiu"], [/国庆/, "guoqing"]]
+// 节日图有两套：festival/ 是四位角色的合照，rest/ 是原版手绘，文件名相同。数字是合照有几张，第二张起叫「名字-2」
+const FESTIVALS = [[/元旦/, "yuandan", 1], [/春节/, "chunjie", 5], [/清明/, "qingming", 1], [/劳动/, "laodong", 3], [/端午/, "duanwu", 1], [/中秋/, "zhongqiu", 1], [/国庆/, "guoqing", 4]]
 
-const at = (arr, n) => arr[n % arr.length]
+const at = (arr, n) => arr[((n % arr.length) + arr.length) % arr.length]
 
 // 画风在程序里一律用数组表示选了哪几项，如 ["claude", "classic"]；classic 是原版手绘和联网的摸鱼图
 const packsOf = style => PACKS.filter(k => style.includes(k))
 
-const festivalsIn = name => FESTIVALS.filter(([re]) => re.test(name || "")).map(x => x[1]) // 连放时名字形如"中秋节、国庆节"
+const festivalsIn = name => FESTIVALS.filter(([re]) => re.test(name || "")) // 连放时名字形如"中秋节、国庆节"
 
 /** 能用的节日图：选全四位角色时用合照，选了原版手绘时用原版，都选就两种换着出；都不满足时没有 */
-const festivalImgs = (names, style) => names.flatMap(n => [
-  ...(packsOf(style).length === PACKS.length ? [`festival/${n}`] : []),
-  ...(style.includes("classic") ? [`rest/${n}`] : []),
-])
+function festivalImgs(name, style) {
+  const all = packsOf(style).length === PACKS.length, classic = style.includes("classic")
+  return festivalsIn(name).flatMap(([, n, count]) => {
+    const group = all ? Array.from({ length: count }, (_, i) => `festival/${n}${i ? `-${i + 1}` : ""}`) : []
+    if (!classic) return group
+    return group.length ? group.flatMap(g => [g, `rest/${n}`]) : [`rest/${n}`]
+  })
+}
 
-/** 这天出谁的彩蛋：只看选中的角色，节日、调休、节前让位；没有则返回 undefined */
+/** 假期里该出第几张（从 0 起）：春节从除夕数起，第一张是除夕、第二张是初一，不管假期从哪天开始 */
+function festivalTurn(p, now) {
+  if (!/春节/.test(p.name)) return p.day - 1
+  const lunar = n => toLunar(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n))
+  if (lunar(0).getMonth() === 1) return lunar(0).getDay()
+  let toEve = 0
+  while (toEve < 10 && lunar(toEve + 1).getMonth() !== 1) toEve++
+  return -toEve
+}
+
+/** 不放假的节日当天用的合照（元宵、七夕和国外的节日），要选全四位角色；放假和节前让位，调休时文案已经说了要上班，图仍用节日的 */
+function funDayImg(p, now, style) {
+  if (["holiday", "eve"].includes(p.kind) || packsOf(style).length !== PACKS.length) return undefined
+  const lunar = toLunar(now)
+  const key = { "1-15": "yuanxiao", "7-7": "qixi" }[`${lunar.getMonth()}-${lunar.getDay()}`] || foreignFestival(now)?.key
+  return key && `festival/${key}`
+}
+
+/** 这天出谁的彩蛋：只看选中的角色，放假、调休、节前和不放假的节日让位；没有则返回 undefined */
 export function eggOf(p, now, style = currentMoyuStyle()) {
-  if (p.kind === "makeup" || p.kind === "eve" || (p.kind === "holiday" && festivalsIn(p.name).length)) return undefined
+  if (p.kind === "makeup" || p.kind === "eve" || (p.kind === "holiday" && festivalsIn(p.name).length) || funDayImg(p, now, style)) return undefined
   return packsOf(style).map(k => EGGS[k]).find(egg => egg.birthday[1] === now.getDate())
 }
 
@@ -130,11 +153,11 @@ function restList(style) {
   ])
 }
 
-/** 假期里每天都出节日图，没有能用的节日图时和周末一样轮换 */
+/** 假期里每天都出节日图，一天换一张；没有能用的节日图时和周末一样轮换 */
 function offImg(p, now, style) {
-  const imgs = festivalImgs(festivalsIn(p.name), style)
-  if (imgs.length) return at(imgs, p.day - 1)
-  return eggOf(p, now, style)?.off || at(restList(style), turnOf(now).turn)
+  const imgs = festivalImgs(p.name, style)
+  if (imgs.length) return at(imgs, festivalTurn(p, now))
+  return funDayImg(p, now, style) || eggOf(p, now, style)?.off || at(restList(style), turnOf(now).turn)
 }
 
 /** 上班日的自带图；online 表示今天轮到联网的摸鱼图，自带图只在取不到时顶上 */
@@ -142,6 +165,8 @@ function workImg(p, now, style) {
   const { week, turn } = turnOf(now)
   const packs = packsOf(style)
   if (!packs.length) return { img: at(REST_BASE, turn >> 1), online: true }
+  const fun = funDayImg(p, now, style)
+  if (fun) return { img: fun }
   if (p.kind === "makeup") return { img: `${at(packs, week)}/makeup` }
   const egg = eggOf(p, now, style)
   if (egg) return { img: egg.work }
