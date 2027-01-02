@@ -1,4 +1,3 @@
-import { toLunar } from "./festival.js"
 import { get as cfg } from "./config.js"
 
 /** 摸鱼日历里跟着日子变的文案；plan 是 holiday.js 的 dayPlan() 给出的今天的安排 */
@@ -131,13 +130,10 @@ function restList(style) {
   ])
 }
 
-/** 假期里节日图和普通休息图隔天换着来（春节按农历数，保证除夕和初一都是节日图） */
+/** 假期里每天都出节日图，没有能用的节日图时和周末一样轮换 */
 function offImg(p, now, style) {
-  const names = festivalsIn(p.name)
-  const lunar = names.includes("chunjie") ? toLunar(now) : null
-  const nth = !lunar ? p.day : lunar.getMonth() === 1 ? lunar.getDay() : 1
-  const imgs = festivalImgs(names, style)
-  if (imgs.length && nth % 2 === 1) return at(imgs, (nth - 1) / 2)
+  const imgs = festivalImgs(festivalsIn(p.name), style)
+  if (imgs.length) return at(imgs, p.day - 1)
   return eggOf(p, now, style)?.off || at(restList(style), turnOf(now).turn)
 }
 
