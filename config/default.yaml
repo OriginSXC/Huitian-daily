@@ -26,7 +26,7 @@ moyu:
   jitter: 50
   isAutoPush: true
   groupList: []
-  # 配图画风：all 全员轮换（Claude 娘 + DeepSeek 娘 + 原版手绘）/ claude Claude 娘 / deepseek DeepSeek 娘 / classic 原版手绘
+  # 配图画风：all 全员轮换 / claude Claude 娘 / deepseek DeepSeek 娘 / gemini Gemini 娘 / chatgpt ChatGPT 娘 / classic 原版手绘；选几个写成列表，如 ['claude', 'gemini']
   style: 'all'
   # 摸鱼日历里显示哪些模块（出图顺序固定）。可选：
   #   tip 摸鱼提醒 / calendar 万年历 / drama 今日热剧 / variety 今日综艺 / douban 豆瓣一周口碑榜 / sports 赛事赛程 / history 历史上的今天 / epic Epic免费游戏 / gold 今日金价 / rate 今日汇率

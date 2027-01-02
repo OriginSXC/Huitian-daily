@@ -37,68 +37,75 @@ const TIMELINE = {
 
 // 插件自带的配图，都在 resources/moyu 下；上班日另有联网取的摸鱼图（constants.js）
 const REST_BASE = ["rest/capybara", "rest/cat", "rest/frog", "rest/bun", "rest/girl", "rest/fish"]
-const CLAUDE_REST = ["rest/capybara", "claude/fishing", "rest/cat", "claude/charge", "rest/frog", "claude/read", "rest/bun", "claude/eat", "rest/girl", "claude/offline", "rest/fish"]
-const DEEPSEEK_REST = ["rest/capybara", "deepseek/fishing", "rest/cat", "deepseek/charge", "rest/frog", "deepseek/read", "rest/bun", "deepseek/eat", "rest/girl", "deepseek/offline", "rest/fish"]
-const ALL_REST = [
-  "rest/capybara", "claude/fishing", "deepseek/fishing",
-  "rest/cat", "claude/charge", "deepseek/charge",
-  "rest/frog", "claude/read", "deepseek/read",
-  "rest/bun", "claude/eat", "deepseek/eat",
-  "rest/girl", "claude/offline", "deepseek/offline",
-  "rest/fish",
-]
-const CLAUDE_WORK = ["claude/think", "claude/almost", "claude/hide", "claude/full", "claude/water"]
-const DEEPSEEK_WORK = ["deepseek/think", "deepseek/almost", "deepseek/hide", "deepseek/full", "deepseek/water"]
-const ALL_WORK = [...CLAUDE_WORK, ...DEEPSEEK_WORK]
-// 彩蛋：Claude 娘在每月 14 号（生日），DeepSeek 娘在每月 17 号（DeepSeek 成立日 7 月 17 日）；节日、调休、节前除外
-const EGG_IMGS = {
-  claude: { day: 14, off: "claude/spiky-charge", work: "claude/spiky-full" },
-  deepseek: { day: 17, off: "deepseek/easter-off", work: "deepseek/easter-work" },
+// 角色配图：每位一个目录，场景的文件名都相同
+const PACKS = ["claude", "deepseek", "gemini", "chatgpt"]
+const REST_SCENES = ["fishing", "charge", "read", "eat", "offline"]
+const WORK_SCENES = ["think", "almost", "hide", "full", "water"]
+// 每位角色每月一天的彩蛋，日子取自生日；只出选中的角色，节日、调休、节前除外。nick 和 icon 用在万年历上
+const EGGS = {
+  claude: { name: "Claude 娘", nick: "小克", icon: "🦀", birthday: [3, 14], off: "claude/spiky-charge", work: "claude/spiky-full" },
+  deepseek: { name: "DeepSeek 娘", nick: "小鲸", icon: "🐳", birthday: [7, 17], off: "deepseek/easter-off", work: "deepseek/easter-work" }, // 公司成立日
+  gemini: { name: "Gemini 娘", nick: "哈基米", icon: "🌟", birthday: [12, 6], off: "gemini/easter-off", work: "gemini/easter-work" },
+  chatgpt: { name: "ChatGPT 娘", nick: "小白龙", icon: "🐲", birthday: [11, 30], off: "chatgpt/easter-off", work: "chatgpt/easter-work" }, // 发布日
 }
 const FESTIVAL_IMGS = [[/元旦/, "rest/yuandan"], [/春节/, "rest/chunjie"], [/清明/, "rest/qingming"], [/劳动/, "rest/laodong"], [/端午/, "rest/duanwu"], [/中秋/, "rest/zhongqiu"], [/国庆/, "rest/guoqing"]]
 
 const at = (arr, n) => arr[n % arr.length]
 
-/** 今天轮到哪套彩蛋；all 画风时两套按各自的日期出现 */
-function eggOf(style, now) {
-  if (style === "all") {
-    for (const key of ["claude", "deepseek"]) if (EGG_IMGS[key].day === now.getDate()) return EGG_IMGS[key]
-    return null
-  }
-  const egg = EGG_IMGS[style]
-  return egg && egg.day === now.getDate() ? egg : null
+// 画风在程序里一律用数组表示选了哪几项，如 ["claude", "classic"]；classic 是原版手绘和联网的摸鱼图
+const packsOf = style => PACKS.filter(k => style.includes(k))
+
+const festivalImgs = name => FESTIVAL_IMGS.filter(([re]) => re.test(name || "")).map(x => x[1]) // 连放时名字形如"中秋节、国庆节"
+
+/** 这天出谁的彩蛋：只看选中的角色，节日、调休、节前让位；没有则返回 undefined */
+export function eggOf(p, now, style = currentMoyuStyle()) {
+  if (p.kind === "makeup" || p.kind === "eve" || festivalImgs(p.kind === "holiday" ? p.name : "").length) return undefined
+  return packsOf(style).map(k => EGGS[k]).find(egg => egg.birthday[1] === now.getDate())
 }
 
-/** 摸鱼日历可选的配图画风；key 写进配置 moyu.style，也用于指令参数 */
+/** 这天是选中的哪位角色的生日 */
+export const birthdayOf = (now, style = currentMoyuStyle()) =>
+  packsOf(style).map(k => EGGS[k]).find(({ birthday: [m, d] }) => m === now.getMonth() + 1 && d === now.getDate())
+
+/** 摸鱼日历可选的配图画风；key 写进配置 moyu.style，也用于指令参数。除 all 以外可以多选 */
 export const MOYU_STYLES = [
-  { key: "all", label: "全员轮换", desc: "Claude 娘、DeepSeek 娘和原版手绘一起轮换", samples: ["claude/fishing", "deepseek/think"] },
-  { key: "claude", label: "Claude 娘", desc: "橙色长发、戴小花的 Claude 娘，带着小螃蟹 Clawd", samples: ["claude/think", "claude/fishing"] },
-  { key: "deepseek", label: "DeepSeek 娘", desc: "蓝色渐变长发、头鳍鲸尾的鲸鱼女仆，围裙兜里插满笔", samples: ["deepseek/think", "deepseek/fishing"] },
-  { key: "classic", label: "原版手绘", desc: "水豚、猫、青蛙、白团子、女孩和小鱼，上班日优先联网摸鱼图", samples: ["rest/capybara", "rest/fish"] },
+  { key: "all", label: "全员轮换", desc: "四位娘和原版手绘一起轮换，每位的彩蛋都会出现", samples: ["claude/read", "chatgpt/eat"] },
+  { key: "claude", label: "Claude 娘", desc: "橙色长卷发、大花和黑蝴蝶结、黑橙白长裙，带着小螃蟹 Clawd", samples: ["claude/think", "claude/fishing"] },
+  { key: "deepseek", label: "DeepSeek 娘", desc: "蓝色渐变长卷发、鲸鱼鳍耳和尾巴的女仆，抱着小鲸鱼", samples: ["deepseek/think", "deepseek/fishing"] },
+  { key: "gemini", label: "Gemini 娘", desc: "蓝紫渐变长卷发、异色瞳的哈基米猫娘，带着小星星", samples: ["gemini/think", "gemini/eat"] },
+  { key: "chatgpt", label: "ChatGPT 娘", desc: "白发龙角、稳稳接住你的小白龙，带着小龙崽", samples: ["chatgpt/think", "chatgpt/leave"] },
+  { key: "classic", label: "原版手绘", desc: "水豚、猫、青蛙、白团子、女孩和小鱼，上班日是联网的摸鱼图", samples: ["rest/capybara", "rest/fish"] },
 ]
 const STYLE_ALIAS = new Map(Object.entries({
   all: "all", mix: "all", random: "all", 全部: "all", 全员: "all", 全员轮换: "all", 混合: "all", 1: "all",
   claude: "claude", 克劳德: "claude", 小克: "claude", 2: "claude",
   deepseek: "deepseek", ds: "deepseek", 深度求索: "deepseek", 小鲸: "deepseek", 鲸鱼: "deepseek", 3: "deepseek",
-  classic: "classic", 原版: "classic", 原版手绘: "classic", 经典: "classic", 4: "classic",
+  gemini: "gemini", 双子: "gemini", 哈基米: "gemini", 谷歌: "gemini", 4: "gemini",
+  chatgpt: "chatgpt", gpt: "chatgpt", openai: "chatgpt", 小白龙: "chatgpt", 白龙: "chatgpt", 5: "chatgpt",
+  classic: "classic", 原版: "classic", 原版手绘: "classic", 经典: "classic", 6: "classic",
 }))
 
-/** 认得出的画风返回 key，认不出返回 null */
+/** 能单独勾选的几项，all 就是全选 */
+export const MOYU_CHOICES = MOYU_STYLES.filter(s => s.key !== "all")
+const EVERY = MOYU_CHOICES.map(s => s.key)
+
+/** 名字、编号或它们的列表（空格、逗号、加号隔开，也可以是数组）→ 选中的 key；有一个认不出就返回 null */
 export function resolveMoyuStyle(value) {
-  const raw = String(value ?? "").trim()
-  if (!raw) return null
-  const key = STYLE_ALIAS.get(raw) || STYLE_ALIAS.get(raw.toLowerCase())
-  return MOYU_STYLES.some(s => s.key === key) ? key : null
+  const names = [value ?? ""].flat().flatMap(v => String(v).split(/[\s,，、+＋]+/)).filter(Boolean)
+  const keys = names.map(n => STYLE_ALIAS.get(n) || STYLE_ALIAS.get(n.toLowerCase()))
+  if (!keys.length || keys.some(k => !k)) return null
+  return keys.includes("all") ? EVERY : EVERY.filter(k => keys.includes(k))
 }
 
 /** 配置里的值认不出时退回默认的全员轮换 */
-export function normalizeMoyuStyle(value) {
-  return resolveMoyuStyle(value) || "all"
-}
+export const normalizeMoyuStyle = value => resolveMoyuStyle(value) || EVERY
 
-export function currentMoyuStyle() {
-  return normalizeMoyuStyle(cfg("moyu").style)
-}
+export const currentMoyuStyle = () => normalizeMoyuStyle(cfg("moyu").style)
+
+/** 写进配置的样子：全选写 all（以后加了新角色也会跟着轮换），只选一项写字符串 */
+export const moyuStyleValue = style => (style.length === EVERY.length ? "all" : style.length === 1 ? style[0] : style)
+
+export const moyuStyleLabel = style => (style.length === EVERY.length ? "全员轮换" : MOYU_CHOICES.filter(s => style.includes(s.key)).map(s => s.label).join(" + "))
 
 /** 每天往后数一张，每过一周再多数一张，这样相邻两天、相邻两周的同一天都不重复 */
 function turnOf(now) {
@@ -107,46 +114,43 @@ function turnOf(now) {
   return { week, turn: day + week }
 }
 
+/** 休息日的轮换表：每轮给选中的各放一张，相邻两天场景不同 */
 function restList(style) {
-  if (style === "claude") return CLAUDE_REST
-  if (style === "deepseek") return DEEPSEEK_REST
-  if (style === "classic") return REST_BASE
-  return ALL_REST
+  const packs = packsOf(style)
+  const rounds = style.includes("classic") ? REST_BASE : REST_SCENES
+  return rounds.flatMap((img, i) => [
+    ...(style.includes("classic") ? [img] : []),
+    ...(i < REST_SCENES.length ? packs.map((k, j) => `${k}/${at(REST_SCENES, i + j)}`) : []),
+  ])
 }
-
-/** 调休、节前这类特殊日子用哪套角色：混排时两套轮流 */
-const packFor = (style, turn) => (style === "all" ? at(["claude", "deepseek"], turn) : style)
 
 /** 假期里节日图和普通休息图隔天换着来（春节按农历数，保证除夕和初一都是节日图） */
 function offImg(p, now, style) {
-  const fest = FESTIVAL_IMGS.filter(([re]) => re.test(p.name || "")).map(x => x[1]) // 连放时名字形如"中秋节、国庆节"
+  const fest = festivalImgs(p.name)
   const lunar = fest.includes("rest/chunjie") ? toLunar(now) : null
   const nth = !lunar ? p.day : lunar.getMonth() === 1 ? lunar.getDay() : 1
   if (fest.length && nth % 2 === 1) return at(fest, (nth - 1) / 2)
-  const egg = eggOf(style, now)
-  if (egg && !fest.length) return egg.off
-  return at(restList(style), turnOf(now).turn)
+  return eggOf(p, now, style)?.off || at(restList(style), turnOf(now).turn)
 }
 
 /** 上班日的自带图；online 表示今天轮到联网的摸鱼图，自带图只在取不到时顶上 */
 function workImg(p, now, style) {
   const { week, turn } = turnOf(now)
-  if (style === "classic") return { img: at(REST_BASE, turn >> 1), online: true }
-  if (p.kind === "makeup") return { img: `${packFor(style, turn)}/makeup` }
-  const egg = eggOf(style, now)
-  if (egg && p.kind !== "eve") return { img: egg.work }
-  if (p.kind === "eve" || (p.kind === "friday" && week % 2 === 0)) return { img: `${packFor(style, turn)}/leave` }
-  if (style === "claude") return { img: at(CLAUDE_WORK, turn >> 1), online: turn % 2 === 1 }
-  if (style === "deepseek") return { img: at(DEEPSEEK_WORK, turn >> 1), online: turn % 2 === 1 }
-  // 全员轮换：联网摸鱼图、Claude 娘、DeepSeek 娘三天一轮
-  const k = Math.floor(turn / 3)
-  const m = turn % 3
-  if (m === 0) return { img: at(ALL_WORK, k), online: true }
-  if (m === 1) return { img: at(CLAUDE_WORK, k) }
-  return { img: at(DEEPSEEK_WORK, k) }
+  const packs = packsOf(style)
+  if (!packs.length) return { img: at(REST_BASE, turn >> 1), online: true }
+  if (p.kind === "makeup") return { img: `${at(packs, week)}/makeup` }
+  const egg = eggOf(p, now, style)
+  if (egg) return { img: egg.work }
+  if (p.kind === "eve") return { img: `${at(packs, week)}/leave` }
+  if (p.kind === "friday" && week % 2 === 0) return { img: `${at(packs, week >> 1)}/leave` }
+  // 选中的角色轮着来，选了原版手绘时再加上联网的摸鱼图；全选时正好一周五个上班日各出一种
+  const list = style.includes("classic") ? ["online", ...packs] : packs
+  const k = Math.floor(turn / list.length), who = list[turn % list.length]
+  const scene = at(WORK_SCENES, k + turn % list.length)
+  return who === "online" ? { img: `${at(packs, k)}/${scene}`, online: true } : { img: `${who}/${scene}` }
 }
 
-/** @returns {{ img, imgOnline, style, greeting, fortune, zodiacQuote, fishLabel, timelineTitle, timeline: string[], countLabel, countNum }} */
+/** @returns {{ img, imgOnline, greeting, fortune, zodiacQuote, fishLabel, timelineTitle, timeline: string[], countLabel, countNum }} */
 export function moyuCopy(p, now = new Date(), style = currentMoyuStyle()) {
   style = normalizeMoyuStyle(style)
   const off = p.kind === "holiday" || p.kind === "weekend"
@@ -154,7 +158,6 @@ export function moyuCopy(p, now = new Date(), style = currentMoyuStyle()) {
   return {
     img: `${own.img}.svg`,
     imgOnline: !!own.online,
-    style,
     greeting: GREETING[p.kind](p),
     fortune: pick(off ? OFF_FORTUNES : WORK_FORTUNES),
     zodiacQuote: pick(off ? OFF_ZODIAC : WORK_ZODIAC),

@@ -4,7 +4,7 @@ import { render, cachePath, coverWidth } from "./render.js"
 import { get as cfg } from "./config.js"
 import { upcomingFestivals } from "./festival.js"
 import { getDayPlan, getMoyuCalendar } from "./holiday.js"
-import { moyuCopy, currentMoyuStyle, normalizeMoyuStyle, MOYU_STYLES } from "./moyuText.js"
+import { moyuCopy, currentMoyuStyle, moyuStyleLabel, moyuStyleValue, normalizeMoyuStyle, MOYU_STYLES } from "./moyuText.js"
 import { getFuelPrice } from "./fuel.js"
 import { calendarHtml } from "./calendar.js"
 import { createLoader } from "./loader.js"
@@ -117,7 +117,7 @@ export async function getMoyuImage({ style: wanted } = {}) {
   const style = normalizeMoyuStyle(wanted ?? currentMoyuStyle())
   const mods = enabledModules("moyu")
   const settings = settingsFor("moyu")
-  const file = cachePath("moyu", now, `_${style}${contentTag(mods, settings)}`)
+  const file = cachePath("moyu", now, `_${[moyuStyleValue(style)].flat().join("+")}${contentTag(mods, settings)}`)
   if (fs.existsSync(file)) return segment.image(fs.readFileSync(file))
 
   // 这里没拉到就少一块照常出图，不值得让人久等：最多重试一次，单块最多等 MOYU_BUDGET
@@ -129,7 +129,7 @@ export async function getMoyuImage({ style: wanted } = {}) {
   const [topGifUrl, fishImgUrl, blocks, quote] = await Promise.all([
     api.fetchImageDataURI(MoyuData.topGifUrl),
     mods.has("tip") ? moyuSideImg(copy) : "",
-    loadBlocks(mods, loader.load, settings),
+    loadBlocks(mods, loader.load, { ...settings, style }),
     mods.has("quote") ? loadQuote(loader.load, settings.quote) : null,
   ])
   const ready = blocks.filter(b => b.html)
@@ -160,15 +160,16 @@ export async function getMoyuImage({ style: wanted } = {}) {
 /** 摸鱼日历配图菜单：列出各画风、示例图和切换方式 */
 export async function getMoyuMenuImage() {
   const current = currentMoyuStyle()
+  const every = moyuStyleValue(current) === "all"
   const styles = MOYU_STYLES.map((s, i) => ({
     ...s,
     no: i + 1,
-    active: s.key === current,
+    active: every ? s.key === "all" : current.includes(s.key),
     samples: s.samples.map(p => `../moyu/${p}.svg`),
   }))
   return render("moyu-menu", {
     styles,
-    current_label: styles.find(s => s.active)?.label || "",
+    current_label: moyuStyleLabel(current),
   })
 }
 

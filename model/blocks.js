@@ -302,7 +302,7 @@ async function oilHtml({ city }) {
  * slot 是在日报里的位置：top 在新番前面，media 紧跟新番，market 的几个并成一排，不写就排在资讯后面。
  */
 export const BLOCKS = {
-  calendar: { label: "万年历", title: () => "📆 万年历", html: () => calendarHtml(), slot: "top" },
+  calendar: { label: "万年历", title: () => "📆 万年历", html: ({ style }) => calendarHtml(new Date(), style), slot: "top" },
   weather:  { label: "天气与预报", title: ({ city }) => `🌤️ ${city}天气`, html: weatherHtml, slot: "top" },
   air:      { label: "空气质量", title: ({ city }) => `😷 ${city}空气质量`, html: airHtml, slot: "top" },
   life:     { label: "生活指数", title: ({ city }) => `🧭 ${city}生活指数`, html: lifeHtml, slot: "top" },

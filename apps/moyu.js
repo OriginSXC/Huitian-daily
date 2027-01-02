@@ -1,8 +1,9 @@
 import { getMoyuImage, getMoyuMenuImage } from "../model/dataSource.js"
 import { setMoyuStyle } from "../model/config.js"
-import { MOYU_STYLES, resolveMoyuStyle, currentMoyuStyle } from "../model/moyuText.js"
+import { MOYU_STYLES, currentMoyuStyle, moyuStyleLabel, moyuStyleValue, resolveMoyuStyle } from "../model/moyuText.js"
 
-const STYLE_RULE = "(?:[A-Za-z]{1,12}|[1-4]|全部|全员|全员轮换|混合|克劳德|小克|深度求索|小鲸|鲸鱼|原版|原版手绘|经典)"
+const STYLE_NAME = "(?:[A-Za-z]{1,12}|[1-6]|全部|全员|全员轮换|混合|克劳德|小克|深度求索|小鲸|鲸鱼|双子|哈基米|谷歌|小白龙|白龙|原版|原版手绘|经典)"
+const STYLE_RULE = `${STYLE_NAME}(?:[\\s,，、+＋]+${STYLE_NAME})*`
 
 export class HuitianMoyu extends plugin {
   constructor() {
@@ -11,7 +12,7 @@ export class HuitianMoyu extends plugin {
       priority: 500,
       rule: [
         { reg: "^#?摸鱼日历\\s*(?:菜单|[Mm]enu)$", fnc: "menu" },
-        { reg: "^#?摸鱼日历\\s*(?:换|切换|设置|设为|使用)\\s*(\\S+)$", fnc: "setStyle" },
+        { reg: "^#?摸鱼日历\\s*(?:换|切换|设置|设为|使用)\\s*(.+)$", fnc: "setStyle" },
         { reg: `^#?摸鱼日历\\s*(?!(?:菜单|[Mm]enu)$)(${STYLE_RULE})$`, fnc: "preview" },
         { reg: "^#?摸鱼日历$", fnc: "moyu" },
       ],
@@ -48,14 +49,14 @@ export class HuitianMoyu extends plugin {
       await e.reply(img)
     } catch (err) {
       logger.warn(`[Huitian-daily] moyu菜单渲染失败，回退文字: ${err.message}`)
-      const current = currentMoyuStyle()
-      const lines = MOYU_STYLES.map((s, i) => `${i + 1}. ${s.label}${s.key === current ? "（当前）" : ""} - ${s.desc}`)
+      const lines = MOYU_STYLES.map((s, i) => `${i + 1}. ${s.label} - ${s.desc}`)
       await e.reply([
-        "📋 摸鱼日历配图菜单",
+        `📋 摸鱼日历配图菜单（当前：${moyuStyleLabel(currentMoyuStyle())}）`,
         ...lines,
         "",
         "发「#摸鱼日历 名字或编号」临时用该画风出一张",
         "发「#摸鱼日历 换 名字或编号」（主人）切换默认画风",
+        "可以选几位，用空格隔开，如「#摸鱼日历 换 claude gemini」",
         "也可以在锅巴面板 → 摸鱼日历 → 配图画风里改",
       ].join("\n"))
     }
@@ -70,18 +71,17 @@ export class HuitianMoyu extends plugin {
       return true
     }
     if (!e.isMaster) {
-      await e.reply(`只有主人可以切换默认画风；想临时看看可以发「#摸鱼日历 ${style}」`)
+      await e.reply(`只有主人可以切换默认画风；想临时看看可以发「#摸鱼日历 ${token}」`)
       return true
     }
     try {
-      setMoyuStyle(style)
+      setMoyuStyle(moyuStyleValue(style))
     } catch (err) {
       logger.error(`[Huitian-daily] 保存画风失败: ${err.stack || err.message}`)
       await e.reply(`保存失败：${err.message}`)
       return true
     }
-    const label = MOYU_STYLES.find(s => s.key === style)?.label || style
-    await e.reply(`摸鱼日历默认画风已切换为「${label}」，下一次出图和推送即生效`)
+    await e.reply(`摸鱼日历默认画风已切换为「${moyuStyleLabel(style)}」，下一次出图和推送即生效`)
     return true
   }
 }

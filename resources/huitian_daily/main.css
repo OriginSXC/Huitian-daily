@@ -253,4 +253,5 @@ li { color: var(--ink); margin: 4px 0; line-height: 1.55; }
 .market-row { display: flex; align-items: stretch; gap: 10px; }
 .market-row .extra-border { flex: 1; min-width: 0; }
 .extra-border { padding: 22px 14px 14px; color: var(--ink); }
+.extra-border .cal-icon { left: 1px; }
 .extra-border .cal-mark { right: 2px; }      /* 格子比摸鱼日历窄，角标靠边免得压住数字 */

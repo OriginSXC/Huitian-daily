@@ -14,7 +14,7 @@ import Config from "./config/config.js"
 import { reloadSchedule } from "./apps/push.js"
 import { CURRENCIES, DOUBAN_LISTS, LEAGUES, HOT_SOURCES, VARIETY_REGIONS } from "./model/constants.js"
 import { MODULES, NEWS_SOURCES, QUOTE_SOURCES, SHARED_SETTINGS, normalizeModules } from "./model/modules.js"
-import { MOYU_STYLES } from "./model/moyuText.js"
+import { MOYU_CHOICES, moyuStyleValue, normalizeMoyuStyle, resolveMoyuStyle } from "./model/moyuText.js"
 
 const pluginRoot = path.dirname(fileURLToPath(import.meta.url))
 
@@ -154,9 +154,9 @@ const SCHEMAS = [
   {
     field: "moyu.style",
     label: "配图画风",
-    bottomHelpMessage: "摸鱼日历用哪套配图：全员轮换 = Claude 娘、DeepSeek 娘和原版手绘一起轮；也可以只选其中一套。下一次出图即生效",
+    bottomHelpMessage: "摸鱼日历用哪些配图，可以多选，选中的轮着出；全选就是全员轮换。每位角色每月有一天彩蛋，只出选中的。原版手绘包含水豚等动物和联网的摸鱼图，节日当天固定用节日图。下一次出图即生效",
     component: "Select",
-    componentProps: { options: MOYU_STYLES.map(s => ({ label: s.label, value: s.key })) },
+    componentProps: { mode: "multiple", options: MOYU_CHOICES.map(s => ({ label: s.label, value: s.key })) },
   },
   divider("模块"),
   modules("moyu", "显示哪些模块"),
@@ -315,6 +315,7 @@ export function getConfigData() {
     let v = _.get(merged, f)
     if (MOYU_FIELDS.has(f) && _.isEmpty(v)) v = _.get(merged, MOYU_FIELDS.get(f)) // 没单独设过的显示日报的
     if (CRON_FIELDS.has(f)) v = quartzToGuoba(v)
+    if (f === "moyu.style") v = normalizeMoyuStyle(v)
     if (GROUP_FIELDS.has(f)) v = (v || []).map(String)
     if (MODULE_FIELDS.has(f)) v = normalizeModules(f.split(".")[0], v)
     _.set(out, f, v)
@@ -335,6 +336,12 @@ export function planUpdate(data = {}) {
     if (!has) continue
     let value = normalize(f, raw)
     if (value === undefined) continue
+
+    if (f === "moyu.style") {
+      const style = resolveMoyuStyle(raw)
+      if (!style) { errors.push(raw?.length ? `配图画风不支持：${raw}` : "配图画风至少要选一个"); continue }
+      value = moyuStyleValue(style)
+    }
 
     if (CRON_FIELDS.has(f)) {
       const current = _.get(merged, f)
@@ -363,9 +370,6 @@ export function planUpdate(data = {}) {
     }
     if (f === "hot.source" && !HOT_SOURCES[value]) {
       errors.push(`hot.source 不支持：${value}`); continue
-    }
-    if (f === "moyu.style" && !MOYU_STYLES.some(s => s.key === value)) {
-      errors.push(`moyu.style 不支持：${value}`); continue
     }
     if (f === "news.sources" && !value.length) {
       errors.push("资讯来源至少要选一个；不想显示就在模块里去掉"); continue

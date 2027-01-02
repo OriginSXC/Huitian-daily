@@ -35,7 +35,7 @@
 - ✅ **数据源兜底**：60s 有备用实例，都不通时直接读官方或上游接口（各平台热搜、静态镜像、Epic、百度百科、腾讯天气、金价查询网、豆瓣等）；番组计划连不上时用一周内存下的周表，再不行用 AniList；某个来源迟迟没回应时同时去试下一个，不干等；都不通时发上一次成功的图并注明时间；定时推送出图失败会自动重试；节假日安排未公布时用本地农历推算节日倒计时
 - ✅ **按天缓存**：同一天的相同图直接命中缓存返回，秒级响应
 - ✅ **模块可选**：日报和摸鱼日历里显示哪些内容可以自己勾选，万年历、历史上的今天、今日热剧、今日综艺、豆瓣口碑榜、Epic、金价、汇率、天气、油价等两边都能放；热搜可换成微博、知乎、抖音等，资讯来源可选 AI、体育、足球、Hacker News 或自定义 RSS，能同时开几个，今日一言可换成段子、运势、答案之书等
-- ✅ **摸鱼配图可选**：摸鱼日历内置手绘配图，支持 Claude 娘、DeepSeek 娘和原版手绘三种画风，可全员轮换或只选一套；发 `#摸鱼日历菜单` 可看示例图、临时指定或切换默认画风
+- ✅ **摸鱼配图可选**：摸鱼日历内置 Claude 娘、DeepSeek 娘、Gemini 娘、ChatGPT 娘和原版手绘，可以任选几个轮换，每位每月还有一天彩蛋；发 `#摸鱼日历菜单` 可看示例图、临时指定或切换默认画风
 - ✅ **锅巴面板**：全部配置可在 [锅巴](https://github.com/guoba-yunzai/guoba-plugin) 网页里改，推送时间保存即生效，无需重启
 - ✅ **清晰度可调**：`render.scale` 1~3 倍出图，默认 2 倍，排版不变、文字更清晰
 - ✅ **版本署名**：每张图底部标注云崽和插件版本，如 `Created By TRSS-Yunzai 3.1.3 & Huitian-daily 1.1.0`
@@ -51,9 +51,9 @@
 | 每日番剧 / 本周番剧 / 每周番剧 | 任何形式 | 一周番剧总览（4×7 网格） |
 | 每日一言 | 任何形式 | 一条 hitokoto |
 | 摸鱼日历 | 任何形式 | 今日摸鱼海报（含当月万年历、历史上的今天、节假日倒计时，可选；配图画风可切换） |
-| 摸鱼日历菜单 | 任何形式 | 查看摸鱼日历配图画风：Claude 娘 / DeepSeek 娘 / 原版手绘，带示例图 |
-| 摸鱼日历 [画风] | 任何形式 | 按指定画风临时出一张，可选 `all` / `claude` / `deepseek` / `classic` 或编号 1~4（也认 小克 / 小鲸 等别名）；如 `摸鱼日历 deepseek` |
-| 摸鱼日历 换 [画风] | 主人 | 切换摸鱼日历默认画风，影响之后的出图和推送；也可以去锅巴面板改 |
+| 摸鱼日历菜单 | 任何形式 | 查看摸鱼日历配图画风，带示例图 |
+| 摸鱼日历 [画风] | 任何形式 | 按指定画风临时出一张，可选 `all` / `claude` / `deepseek` / `gemini` / `chatgpt` / `classic` 或编号 1~6（也认 小克 / 小鲸 / 哈基米 / 小白龙 等别名），可以写几个，用空格隔开；如 `摸鱼日历 deepseek` |
+| 摸鱼日历 换 [画风] | 主人 | 切换摸鱼日历默认画风，影响之后的出图和推送，如 `摸鱼日历 换 claude gemini`；也可以去锅巴面板改 |
 | 万年历 | 任何形式 | 当月月历：农历、节气、节日、放假调休，以及当天干支和宜忌。可查 1901～2100 年：`万年历 下月` / `万年历 2027年2月` / `万年历 2027-2-6` |
 | 历史上的今天 | 任何形式 | 时间线 + 卡片，按事件类型区分颜色 |
 | epic免费游戏 | 任何形式 | Epic 当前及即将到来的免费游戏 |
@@ -159,7 +159,7 @@ moyu:
   jitter: 50
   isAutoPush: true
   groupList: ['123456789']
-  style: 'all'                            # 配图画风：all 全员轮换 / claude Claude 娘 / deepseek DeepSeek 娘 / classic 原版手绘
+  style: 'all'                            # 配图画风，见下方说明；选几个写成 ['claude', 'gemini']
   modules: ['tip', 'calendar', 'history', 'timeline', 'salary', 'festival', 'quote']
   content:                                # 摸鱼日历单独的模块设置，没写的项跟日报相同
     city: '上海'
@@ -257,7 +257,7 @@ command:
 >   * 仅日报：`holiday` 摸鱼日历、`hot` 热搜、`anime` 今日新番、`six` 60S读世界、`news` 资讯
 >   * 仅摸鱼日历：`tip` 摸鱼提醒、`timeline` 摸鱼时间轴、`salary` 发工资倒计时、`festival` 节日倒计时
 >   * 默认：万年历和历史上的今天在摸鱼日历，今日新番、Epic、金价、汇率在日报；今日热剧、今日综艺、豆瓣口碑榜、赛事赛程、天气与预报、空气质量、生活指数、油价默认不开，要自己加上
-> * **摸鱼配图画风**：`moyu.style`，可选 `all` 全员轮换（默认，Claude 娘、DeepSeek 娘和原版手绘一起轮）、`claude` Claude 娘、`deepseek` DeepSeek 娘、`classic` 原版手绘；下一次出图即生效，当天已缓存的图也会按新画风重新生成。发 `#摸鱼日历菜单` 看示例图
+> * **摸鱼配图画风**：`moyu.style`，可选 `all` 全员轮换（默认）、`claude` Claude 娘、`deepseek` DeepSeek 娘、`gemini` Gemini 娘、`chatgpt` ChatGPT 娘、`classic` 原版手绘（水豚等动物，上班日是联网的摸鱼图）；选几个就写成列表，选中的轮着出，节日当天固定用节日图。每位角色每月有一天彩蛋：Gemini 娘 6 号、Claude 娘 14 号、DeepSeek 娘 17 号、ChatGPT 娘 30 号，只出选中的。万年历上会标出选中角色的生日，到了彩蛋日当天也会标出来。下一次出图即生效，当天已缓存的图也会按新画风重新生成。发 `#摸鱼日历菜单` 看示例图
 > * **热搜来源**：`hot.source`，可选 `bili` B站（默认）、`weibo` 微博、`zhihu` 知乎、`baidu` 百度、`douyin` 抖音、`toutiao` 头条、`tieba` 贴吧、`quark` 夸克、`ithome` IT之家日榜；选的来源不可用时自动退回 B 站
 > * **资讯来源**：`news.sources`，可选 `ithome` IT之家（默认）、`ai` AI资讯、`sports` 体育新闻、`football` 足球新闻、`basketball` 篮球新闻、`hackernews` Hacker News（英文）、`rss` 自定义（地址填 `news.rss_url`）；可以多选，每个来源一块，选得多时每块少放几条。某个来源不可用时用 IT 之家顶上
 > * **今日一言内容**：`quote.sources`，可选 `hitokoto` 一言（默认）、`duanzi` 段子、`luck` 运势、`kfc` 疯狂星期四文案、`answer` 答案之书、`fabing` 发病文学（尺度偏大，群里慎用）；多选时每次出图随机挑一种
@@ -289,7 +289,7 @@ command:
 ## 指令示例
 
 * **手动出图**：`#回天日报` / `#60s早报` / `#摸鱼日历` / `#万年历` / `#今日番剧` / `#每周番剧` / `#历史上的今天` / `#epic免费游戏` / `#上海今日油价` / `#上海天气` / `#豆瓣榜`
-* **摸鱼日历画风**：`#摸鱼日历菜单` 看菜单和示例图；`#摸鱼日历 deepseek` 临时用 DeepSeek 娘出一张；主人发 `#摸鱼日历 换 deepseek` 切换默认画风
+* **摸鱼日历画风**：`#摸鱼日历菜单` 看菜单和示例图；`#摸鱼日历 deepseek` 临时用 DeepSeek 娘出一张；主人发 `#摸鱼日历 换 claude gemini` 把默认画风换成这两位轮换
 * **群订阅**（群主/管理员/主人）：
   - 开启全部：`#日报推送开启`
   - 仅订阅摸鱼日历：`#日报推送开启 摸鱼`
@@ -315,15 +315,16 @@ command:
 
 - 主色调统一为派蒙星空蓝紫 `#5b6ec9`，想换主题改 `resources/*/main.css` 的 `:root --accent` 即可
 - 派蒙立绘：`resources/huitian_daily/res/image/paimon.jpg`（已内置，原图来自 miao-plugin 的 `character-img/派蒙/01.jpg`，无外部依赖）
-- 摸鱼日历配图：`resources/moyu/` 下的 `rest/`（原版手绘）、`claude/`（Claude 娘）和 `deepseek/`（DeepSeek 娘）均为插件内置手绘 SVG，不依赖外链；想改画风可替换对应 SVG 或调整 `moyu.style`
+- 摸鱼日历配图：`resources/moyu/` 下的 `rest/`（原版手绘）、`claude/`、`deepseek/`、`gemini/`、`chatgpt/`（四位角色）均内置在插件里，不依赖外链；想改画风可替换对应 SVG 或调整 `moyu.style`
 - 原版手绘沿用上班日那几张联网摸鱼图里的角色（水豚、眼镜猫、大眼蛙、白团子、短发女孩），重新手绘成休息版和节日版；图里的手写字用的是 [站酷快乐体](https://github.com/googlefonts/zcool-kuaile)（OFL 1.1）
-- Claude 娘参考网络流行的二创设定（暖橙色长直发、橙色眼睛、放射状花朵头饰和胸饰、橙黑米黄三色长裙、文静爱看书、养着小螃蟹 Clawd），设定见 [萌娘百科](https://zh.moegirl.org.cn/Claude%E5%A8%98)，为插件内重新手绘，并非官方形象；每月 14 号（网友设定的生日 3 月 14 日）的彩蛋是最初的原创版本：一头光芒似的橙色炸毛、奶油色卫衣
-- DeepSeek 娘参考网络流行的二创设定（蓝色渐变长发、长呆毛、耳侧薄鳍、鲸尾、深蓝白长裙女仆装，Flash 版围裙插笔），设定见 [萌娘百科](https://zh.moegirl.org.cn/DeepSeek%E5%A8%98)，为插件内重新手绘，并非官方形象；每月 17 号（DeepSeek 成立日 7 月 17 日）的彩蛋是原创的深海小灯笼鱼
+- Claude 娘、DeepSeek 娘、Gemini 娘、ChatGPT 娘：角色形象出自 [ZipZipPipe](https://space.bilibili.com/4168597)，造型参考 [lmy414/ai-chan-sheets](https://github.com/lmy414/ai-chan-sheets) 的设定图，用 AI 重新绘制成 Q 版摸鱼场景，人物设定另参考萌娘百科的 [Claude 娘](https://zh.moegirl.org.cn/Claude%E5%A8%98)、[DeepSeek 娘](https://zh.moegirl.org.cn/DeepSeek%E5%A8%98)、[Gemini 娘](https://zh.moegirl.org.cn/Gemini%E5%A8%98)、[ChatGPT 娘](https://zh.moegirl.org.cn/ChatGPT%E5%A8%98)。均为同人作品，并非官方形象
+  - **许可**：这四套图按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 共享，不适用本仓库的 MIT 许可，**不可商用**，详见各目录里的 `LICENSE.md`。商用的机器人请把 `moyu.style` 设为 `classic`，并删掉这四个目录
+  - **彩蛋**：都是原创小角色。Gemini 娘每月 6 号（网友设定的生日 12 月 6 日）是一对双子小星星；Claude 娘每月 14 号（网友设定的生日 3 月 14 日）是最初的原创版本，一头光芒似的橙色炸毛；DeepSeek 娘每月 17 号（DeepSeek 成立日 7 月 17 日）是深海小灯笼鱼；ChatGPT 娘每月 30 号（ChatGPT 发布日 11 月 30 日）是一颗龙蛋
 - 想换立绘：放任意 jpg/png 到同一路径覆盖即可，CSS `object-fit: cover` 自适应
 
 ## 免责声明
 
-* **开源性质**：Huitian-daily 为永久免费项目，基于 **MIT License** 协议向公众开放。
+* **开源性质**：Huitian-daily 为永久免费项目，基于 **MIT License** 协议向公众开放（四位角色的配图除外，见上文「风格自定义」）。
 * **项目定位**：本项目主要面向 Yunzai-Bot 用户群体，旨在促进内部技术交流与学习。用户在使用过程中应严格遵守 MIT License 及当地法律法规。
 * **第三方服务**：本项目所引用的第三方 API 均尽力遵循其官方使用准则。开发者不对该等 API 及其内容的合法性、准确性或稳定性作任何形式的担保。用户应自行评估并承担因调用第三方服务而产生的法律及相关风险。
 * **素材声明**：内置的派蒙立绘 (`paimon.jpg`) 版权归 米哈游 / HoYoverse 所有，本项目仅作技术演示使用。
