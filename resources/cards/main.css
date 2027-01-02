@@ -7,3 +7,5 @@ body { margin: 0; width: 720px; font-family: "Microsoft YaHei", "PingFang SC", "
 .card .cal-head b { font-size: 16px; }
 .card .cal-head { font-size: 14px; }
 .card .cal-day { font-size: 14px; }
+.card .news { margin: 0; padding-left: 26px; font-size: 16px; line-height: 1.6; color: #222538; }
+.card .news li { margin: 6px 0; }

@@ -17,7 +17,7 @@ import { getWeather, weatherIcon } from "./weather.js"
  * 重试也没用的抛 ModuleError；样式在 resources/common/blocks.css。
  */
 
-const escapeHtml = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+export const escapeHtml = s => String(s ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 
 /* ---------------- 封面 ---------------- */
 

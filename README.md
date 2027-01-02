@@ -300,6 +300,7 @@ command:
 ## 数据源
 
 - [60s API](https://github.com/vikiboss/60s)（60 秒读懂世界 / Epic / 历史 / 油价 / 金价 / 汇率 / 天气 / 豆瓣口碑榜 / 各平台热搜 / AI 资讯 / Hacker News / 段子等文案，油价地区表也取自该项目）
+- 60s 早报纠错：上游偶尔会抓错文章，把几个月前的早报当成今天的，接口实例和 CDN 镜像还会缓存很久。插件会用公众号文章编号核对，发现是旧的就改读 60s 项目的 GitHub 仓库和静态站，都不对时用 [news.topurl.cn](https://news.topurl.cn/api) 的实时新闻顶上
 - 赛事：懂球帝、腾讯体育、NHL / MLB 官方接口，备用 ESPN 和新浪体育
 - 热剧更新表：[TVmaze](https://www.tvmaze.com/)（CC BY-SA）的国内播出表；综艺更新表：[ForwardWidgets](https://github.com/huangxd-/ForwardWidgets) 整理的追剧日历周表，海外的来自 TVmaze，填了 key 时再用 [TMDB](https://www.themoviedb.org/) 补充（This product uses the TMDB API but is not endorsed or certified by TMDB.）；封面和评分取自豆瓣，播出平台取自 TVmaze、豆瓣和百度百科。来源不通时先用上次存下的
 - 本周电影：豆瓣（评分、类型）和猫眼（想看人数），哪个不通就只用另一个；都不通时用 TMDB（要填 key）

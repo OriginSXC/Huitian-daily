@@ -24,19 +24,6 @@ export function firstOf(name, sources) {
   }))
 }
 
-/** 60 秒读世界：60s 项目每天存到 GitHub 的静态数据 */
-export async function sixtyStatic() {
-  let err
-  for (const day of [cstToday(), cstToday(-1)]) { // 当天的凌晨才生成
-    for (const base of ["https://raw.githubusercontent.com/vikiboss/60s-static-host/main", "https://cdn.jsdelivr.net/gh/vikiboss/60s-static-host@main"]) {
-      try {
-        return await getJson(`${base}/static/60s/${day}.json`, { timeout: 8000 })
-      } catch (e) { err = e }
-    }
-  }
-  throw err
-}
-
 /** Epic 官方接口 */
 export async function epicOfficial() {
   const j = await getJson("https://store-site-backend-static.ak.epicgames.com/freeGamesPromotions?locale=zh-CN&country=CN&allowCountries=CN")

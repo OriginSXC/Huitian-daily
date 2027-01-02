@@ -37,6 +37,9 @@ async function getFrom(base, v3Path, v2Path, opts) {
   return j.data
 }
 
+/** 每个实例单独取：[[主机名, (v3Path, v2Path) => 数据], ...] */
+export const sixInstances = () => instances().map(base => [new URL(base).host, (v3Path, v2Path) => getFrom(base, v3Path, v2Path, { timeout: BACKUP_TIMEOUT })])
+
 /** @param backup  false 时只用主实例（如油价，所有实例都抓同一个网站，换实例没用） */
 export async function sixGet(v3Path, v2Path, { backup = true } = {}) {
   const list = backup ? instances() : [sixBase()]

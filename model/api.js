@@ -4,7 +4,8 @@ import { readSaved, save } from "./store.js"
 import { ModuleError } from "./errors.js"
 import { fetchImageDataURI, getJson, getText, UA } from "./http.js"
 import { sixGet } from "./six.js"
-import { aiNews, doubanCollection, epicOfficial, firstOf, goldSina, goldSite, hackerNews, historyBaike, hotDirect, quoteFile, sinaSports, sixtyStatic, zhibo8 } from "./sources.js"
+import { getSixty } from "./sixty.js"
+import { aiNews, doubanCollection, epicOfficial, firstOf, goldSina, goldSite, hackerNews, historyBaike, hotDirect, quoteFile, sinaSports, zhibo8 } from "./sources.js"
 import { VERSION } from "./version.js"
 
 // bgm.tv 要求非浏览器客户端用「应用名/版本 (项目主页)」标识 UA，并会封禁浏览器/请求库默认 UA。
@@ -43,12 +44,7 @@ export function hitokotoText(j) {
 
 export const api = {
   fetchImageDataURI,
-  /** 60s 读世界：{ date, image, news: string[] } */
-  async get60s() {
-    const d = await firstOf("60秒读世界", [["60s", () => sixGet("60s", "60s")], ["静态镜像", sixtyStatic]])
-    // v3 的新闻条目可能带链接（{ title, url }），统一成纯文本
-    return { ...d, news: (d?.news || []).map(n => (typeof n === "string" ? n : n?.title)).filter(Boolean) }
-  },
+  get60s: getSixty,
   /** Epic 免费游戏 */
   async getEpicFree() {
     const list = await firstOf("Epic", [["60s", () => sixGet("epic", "epic")], ["Epic 官方接口", epicOfficial]])
