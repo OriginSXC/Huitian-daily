@@ -257,7 +257,7 @@ command:
 >   * 仅日报：`holiday` 摸鱼日历、`hot` 热搜、`anime` 今日新番、`six` 60S读世界、`news` 资讯
 >   * 仅摸鱼日历：`tip` 摸鱼提醒、`timeline` 摸鱼时间轴、`salary` 发工资倒计时、`festival` 节日倒计时
 >   * 默认：万年历和历史上的今天在摸鱼日历，今日新番、Epic、金价、汇率在日报；今日热剧、今日综艺、豆瓣口碑榜、赛事赛程、天气与预报、空气质量、生活指数、油价默认不开，要自己加上
-> * **摸鱼配图画风**：`moyu.style`，可选 `all` 全员轮换（默认）、`claude` Claude 娘、`deepseek` DeepSeek 娘、`gemini` Gemini 娘、`chatgpt` ChatGPT 娘、`classic` 原版手绘（水豚等动物，上班日是联网的摸鱼图）；选几个就写成列表，选中的轮着出，节日当天固定用节日图。每位角色每月有一天彩蛋：Gemini 娘 6 号、Claude 娘 14 号、DeepSeek 娘 17 号、ChatGPT 娘 30 号，只出选中的。万年历上会标出选中角色的生日，到了彩蛋日当天也会标出来。下一次出图即生效，当天已缓存的图也会按新画风重新生成。发 `#摸鱼日历菜单` 看示例图
+> * **摸鱼配图画风**：`moyu.style`，可选 `all` 全员轮换（默认）、`claude` Claude 娘、`deepseek` DeepSeek 娘、`gemini` Gemini 娘、`chatgpt` ChatGPT 娘、`classic` 原版手绘（水豚等动物，上班日是联网的摸鱼图）；选几个就写成列表，选中的轮着出。节日假期：四位角色都选上时出四人合照，选了原版手绘时出原版节日图，都选就两种换着出；只选了其中几位时，出他们平时的休息图。每位角色每月有一天彩蛋：Gemini 娘 6 号、Claude 娘 14 号、DeepSeek 娘 17 号、ChatGPT 娘 30 号，只出选中的。万年历上会标出选中角色的生日，到了彩蛋日当天也会标出来。下一次出图即生效，当天已缓存的图也会按新画风重新生成。发 `#摸鱼日历菜单` 看示例图
 > * **热搜来源**：`hot.source`，可选 `bili` B站（默认）、`weibo` 微博、`zhihu` 知乎、`baidu` 百度、`douyin` 抖音、`toutiao` 头条、`tieba` 贴吧、`quark` 夸克、`ithome` IT之家日榜；选的来源不可用时自动退回 B 站
 > * **资讯来源**：`news.sources`，可选 `ithome` IT之家（默认）、`ai` AI资讯、`sports` 体育新闻、`football` 足球新闻、`basketball` 篮球新闻、`hackernews` Hacker News（英文）、`rss` 自定义（地址填 `news.rss_url`）；可以多选，每个来源一块，选得多时每块少放几条。某个来源不可用时用 IT 之家顶上
 > * **今日一言内容**：`quote.sources`，可选 `hitokoto` 一言（默认）、`duanzi` 段子、`luck` 运势、`kfc` 疯狂星期四文案、`answer` 答案之书、`fabing` 发病文学（尺度偏大，群里慎用）；多选时每次出图随机挑一种
@@ -315,10 +315,10 @@ command:
 
 - 主色调统一为派蒙星空蓝紫 `#5b6ec9`，想换主题改 `resources/*/main.css` 的 `:root --accent` 即可
 - 派蒙立绘：`resources/huitian_daily/res/image/paimon.jpg`（已内置，原图来自 miao-plugin 的 `character-img/派蒙/01.jpg`，无外部依赖）
-- 摸鱼日历配图：`resources/moyu/` 下的 `rest/`（原版手绘）、`claude/`、`deepseek/`、`gemini/`、`chatgpt/`（四位角色）均内置在插件里，不依赖外链；想改画风可替换对应 SVG 或调整 `moyu.style`
+- 摸鱼日历配图：`resources/moyu/` 下的 `rest/`（原版手绘）、`claude/`、`deepseek/`、`gemini/`、`chatgpt/`（四位角色）和 `festival/`（四位角色的节日合照）均内置在插件里，不依赖外链；想改画风可替换对应 SVG 或调整 `moyu.style`
 - 原版手绘沿用上班日那几张联网摸鱼图里的角色（水豚、眼镜猫、大眼蛙、白团子、短发女孩），重新手绘成休息版和节日版；图里的手写字用的是 [站酷快乐体](https://github.com/googlefonts/zcool-kuaile)（OFL 1.1）
 - Claude 娘、DeepSeek 娘、Gemini 娘、ChatGPT 娘：角色形象出自 [ZipZipPipe](https://space.bilibili.com/4168597)，造型参考 [lmy414/ai-chan-sheets](https://github.com/lmy414/ai-chan-sheets) 的设定图，用 AI 重新绘制成 Q 版摸鱼场景，人物设定另参考萌娘百科的 [Claude 娘](https://zh.moegirl.org.cn/Claude%E5%A8%98)、[DeepSeek 娘](https://zh.moegirl.org.cn/DeepSeek%E5%A8%98)、[Gemini 娘](https://zh.moegirl.org.cn/Gemini%E5%A8%98)、[ChatGPT 娘](https://zh.moegirl.org.cn/ChatGPT%E5%A8%98)。均为同人作品，并非官方形象
-  - **许可**：这四套图按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 共享，不适用本仓库的 MIT 许可，**不可商用**，详见各目录里的 `LICENSE.md`。商用的机器人请把 `moyu.style` 设为 `classic`，并删掉这四个目录
+  - **许可**：这四套图和节日合照按 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans) 共享，不适用本仓库的 MIT 许可，**不可商用**，详见各目录里的 `LICENSE.md`。商用的机器人请把 `moyu.style` 设为 `classic`，并删掉这四个目录和 `festival/`
   - **彩蛋**：都是原创小角色。Gemini 娘每月 6 号（网友设定的生日 12 月 6 日）是一对双子小星星；Claude 娘每月 14 号（网友设定的生日 3 月 14 日）是最初的原创版本，一头光芒似的橙色炸毛；DeepSeek 娘每月 17 号（DeepSeek 成立日 7 月 17 日）是深海小灯笼鱼；ChatGPT 娘每月 30 号（ChatGPT 发布日 11 月 30 日）是一颗龙蛋
 - 想换立绘：放任意 jpg/png 到同一路径覆盖即可，CSS `object-fit: cover` 自适应
 

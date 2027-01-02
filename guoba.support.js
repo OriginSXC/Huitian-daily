@@ -154,7 +154,7 @@ const SCHEMAS = [
   {
     field: "moyu.style",
     label: "配图画风",
-    bottomHelpMessage: "摸鱼日历用哪些配图，可以多选，选中的轮着出；全选就是全员轮换。每位角色每月有一天彩蛋，只出选中的。原版手绘包含水豚等动物和联网的摸鱼图，节日当天固定用节日图。下一次出图即生效",
+    bottomHelpMessage: "摸鱼日历用哪些配图，可以多选，选中的轮着出；全选就是全员轮换。每位角色每月有一天彩蛋，只出选中的。原版手绘包含水豚等动物、原版节日图和联网的摸鱼图；四位角色都选上时，节日出四人合照。下一次出图即生效",
     component: "Select",
     componentProps: { mode: "multiple", options: MOYU_CHOICES.map(s => ({ label: s.label, value: s.key })) },
   },

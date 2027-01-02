@@ -48,18 +48,25 @@ const EGGS = {
   gemini: { name: "Gemini 娘", nick: "哈基米", icon: "🌟", birthday: [12, 6], off: "gemini/easter-off", work: "gemini/easter-work" },
   chatgpt: { name: "ChatGPT 娘", nick: "小白龙", icon: "🐲", birthday: [11, 30], off: "chatgpt/easter-off", work: "chatgpt/easter-work" }, // 发布日
 }
-const FESTIVAL_IMGS = [[/元旦/, "rest/yuandan"], [/春节/, "rest/chunjie"], [/清明/, "rest/qingming"], [/劳动/, "rest/laodong"], [/端午/, "rest/duanwu"], [/中秋/, "rest/zhongqiu"], [/国庆/, "rest/guoqing"]]
+// 节日图有两套：festival/ 是四位角色的合照，rest/ 是原版手绘，文件名相同
+const FESTIVALS = [[/元旦/, "yuandan"], [/春节/, "chunjie"], [/清明/, "qingming"], [/劳动/, "laodong"], [/端午/, "duanwu"], [/中秋/, "zhongqiu"], [/国庆/, "guoqing"]]
 
 const at = (arr, n) => arr[n % arr.length]
 
 // 画风在程序里一律用数组表示选了哪几项，如 ["claude", "classic"]；classic 是原版手绘和联网的摸鱼图
 const packsOf = style => PACKS.filter(k => style.includes(k))
 
-const festivalImgs = name => FESTIVAL_IMGS.filter(([re]) => re.test(name || "")).map(x => x[1]) // 连放时名字形如"中秋节、国庆节"
+const festivalsIn = name => FESTIVALS.filter(([re]) => re.test(name || "")).map(x => x[1]) // 连放时名字形如"中秋节、国庆节"
+
+/** 能用的节日图：选全四位角色时用合照，选了原版手绘时用原版，都选就两种换着出；都不满足时没有 */
+const festivalImgs = (names, style) => names.flatMap(n => [
+  ...(packsOf(style).length === PACKS.length ? [`festival/${n}`] : []),
+  ...(style.includes("classic") ? [`rest/${n}`] : []),
+])
 
 /** 这天出谁的彩蛋：只看选中的角色，节日、调休、节前让位；没有则返回 undefined */
 export function eggOf(p, now, style = currentMoyuStyle()) {
-  if (p.kind === "makeup" || p.kind === "eve" || festivalImgs(p.kind === "holiday" ? p.name : "").length) return undefined
+  if (p.kind === "makeup" || p.kind === "eve" || (p.kind === "holiday" && festivalsIn(p.name).length)) return undefined
   return packsOf(style).map(k => EGGS[k]).find(egg => egg.birthday[1] === now.getDate())
 }
 
@@ -126,10 +133,11 @@ function restList(style) {
 
 /** 假期里节日图和普通休息图隔天换着来（春节按农历数，保证除夕和初一都是节日图） */
 function offImg(p, now, style) {
-  const fest = festivalImgs(p.name)
-  const lunar = fest.includes("rest/chunjie") ? toLunar(now) : null
+  const names = festivalsIn(p.name)
+  const lunar = names.includes("chunjie") ? toLunar(now) : null
   const nth = !lunar ? p.day : lunar.getMonth() === 1 ? lunar.getDay() : 1
-  if (fest.length && nth % 2 === 1) return at(fest, (nth - 1) / 2)
+  const imgs = festivalImgs(names, style)
+  if (imgs.length && nth % 2 === 1) return at(imgs, (nth - 1) / 2)
   return eggOf(p, now, style)?.off || at(restList(style), turnOf(now).turn)
 }
 
